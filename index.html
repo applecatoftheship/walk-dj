@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#dfe2e3">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111314">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WALK DJ">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>WALK DJ</title>
+<style>
+/* VOICE: 散歩に持って出る小さな音楽機材。手にとれる道具の口調
+   IDEA: 歩いた道が液晶のドットで光り、再生すると点がその道をたどる
+   PICTURE: 灰色の樹脂の本体、黒い枠の中の反射型液晶、黄色い再生キー
+   COLOUR and TYPE: 本体 #c3c8cb、キー #353b40、再生キー #f4c61f、液晶は時間帯で照明が変わる。液晶の中だけ DotGothic16
+   LAYOUT: 上に本体（液晶とキー）、下に銘板のような記録の板 */
+@font-face{font-family:"WDJ Body";src:url("fonts/rocknroll.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"WDJ Dot";src:url("fonts/dot.woff2") format("woff2");font-display:swap}
+:root{color-scheme:light dark;
+  --page:light-dark(#dfe2e3,#111314);--plate:light-dark(#f1f2f2,#1a1d1f);--ink:light-dark(#1a1e21,#e4e7e8);--soft:light-dark(#596166,#9ba3a8);--rule:light-dark(#c5cacd,#30363a);--warn:light-dark(#b0361b,#ff8f6b);
+  --body1:#cdd1d3;--body2:#b6bbbe;--print:#4b5358;--bezel:#202529;
+  --key1:#474e54;--key2:#30363b;--keyEdge:#15191c;--keyInk:#e9ecec;
+  --yel1:#ffd94d;--yel2:#f0bd14;--yelEdge:#9b7905;
+  --lcd:#aebaa1;--lcdInk:#18241a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;font-synthesis:none}
+[hidden]{display:none!important}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.7 "WDJ Body","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+.wrap{max-width:560px;margin:0 auto;padding:16px 14px 48px}
+button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,label.slot:focus-within{outline:3px solid #2f7de1;outline-offset:2px}
+.dot{font-family:"WDJ Dot","Hiragino Sans",monospace;font-weight:400;letter-spacing:.02em}
+
+/* ===== 本体 ===== */
+.unit{background:linear-gradient(170deg,var(--body1),var(--body2));border-radius:30px;padding:14px 14px 18px;color:var(--print);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -3px 0 rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.25),0 18px 30px -18px rgba(0,0,0,.45)}
+.top{display:flex;align-items:center;justify-content:space-between;padding:0 6px 10px}
+.logo{margin:0;font:20px/1 "WDJ Body","Hiragino Sans",system-ui,sans-serif;letter-spacing:.04em;color:#2b3135}
+.led{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700}
+.led i{width:9px;height:9px;border-radius:50%;background:#6b3330;box-shadow:inset 0 1px 1px rgba(0,0,0,.5)}
+.led.on i{background:#ff3b2f;box-shadow:0 0 6px 1px rgba(255,59,47,.7)}
+.led.busy i{animation:blink 1s steps(1) infinite}
+.bezel{background:var(--bezel);border-radius:14px;padding:10px;box-shadow:inset 0 2px 3px rgba(0,0,0,.6)}
+.lcd{background:var(--lcd);color:var(--lcdInk);border-radius:5px;padding:10px 10px 8px;box-shadow:inset 0 2px 5px rgba(0,0,0,.35);transition:background .5s,color .5s;position:relative}
+.lcd[data-light=eve]{--lcd:#f1b457;--lcdInk:#3a2105;box-shadow:inset 0 2px 5px rgba(0,0,0,.3),0 0 14px rgba(241,180,87,.35)}
+.lcd[data-light=night]{--lcd:#58d3c4;--lcdInk:#052f2a;box-shadow:inset 0 2px 5px rgba(0,0,0,.3),0 0 16px rgba(88,211,196,.4)}
+.map{display:block;width:100%;aspect-ratio:7/4}
+.read{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:0 10px;margin-top:6px}
+.big{font-size:clamp(22px,6.6vw,30px);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.sm{font-size:13px;line-height:1.3}
+.r{text-align:right}
+.bars{display:block;width:100%;height:42px;margin-top:8px}
+.st{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-top:4px;min-height:16px}
+.ghost{opacity:.09}
+.blink{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.label{margin:10px 6px 0;font-size:13px;font-weight:700;color:#2b3135;line-height:1.35;overflow-wrap:anywhere}
+.label span{display:block;font-weight:500;font-size:12px;color:var(--print)}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.keys .cap{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;font-weight:700}
+.lamp{width:7px;height:7px;border-radius:50%;background:#8d9396;box-shadow:inset 0 1px 1px rgba(0,0,0,.35)}
+.key{width:100%;border:0;border-radius:9px;min-height:46px;padding:0 8px;font-weight:700;font-size:14px;color:var(--keyInk);background:linear-gradient(var(--key1),var(--key2));box-shadow:0 3px 0 var(--keyEdge),inset 0 1px 0 rgba(255,255,255,.14);transition:transform .06s,box-shadow .06s}
+.key:active,.key[aria-pressed=true],.key[aria-selected=true]{transform:translateY(2px);box-shadow:0 1px 0 var(--keyEdge),inset 0 1px 0 rgba(255,255,255,.08)}
+[aria-selected=true]+.lamp,.cap:has([aria-selected=true]) .lamp{background:#ffd94d;box-shadow:0 0 5px rgba(255,217,77,.9)}
+.play{width:100%;margin-top:16px;border:0;border-radius:12px;min-height:62px;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:17px;color:#1d1a0c;background:linear-gradient(var(--yel1),var(--yel2));box-shadow:0 4px 0 var(--yelEdge),inset 0 1px 0 rgba(255,255,255,.55);transition:transform .06s,box-shadow .06s}
+.play:active{transform:translateY(3px);box-shadow:0 1px 0 var(--yelEdge)}
+.play:disabled{filter:grayscale(1) brightness(.92);opacity:.7;cursor:default}
+.play svg{width:20px;height:20px}
+
+/* ===== 記録の板 ===== */
+.plate{background:var(--plate);border:1px solid var(--rule);border-radius:7px;padding:18px 16px;margin-top:18px}
+.plate>h2{margin:0;font-size:19px;line-height:1.35}
+.sub{margin:4px 0 0;color:var(--soft);font-size:14px;display:flex;flex-wrap:wrap;gap:0 14px}
+.spec{width:100%;border-collapse:collapse;margin-top:14px;table-layout:fixed}
+.spec th{font-size:12px;color:var(--soft);text-align:left;font-weight:700;padding:0 10px 6px;border-bottom:2px solid var(--ink)}
+.spec td{padding:10px;border-bottom:1px solid var(--rule);vertical-align:top}
+.spec td+td,.spec th+th{border-left:1px solid var(--rule)}
+.spec small{display:block;font-size:12px;color:var(--soft);line-height:1.3}
+.spec b{display:block;font-size:17px;line-height:1.3;font-variant-numeric:tabular-nums}
+.spec .why td{font-size:13px;color:var(--soft);padding-top:0}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tag{font-size:12.5px;padding:2px 8px;border:1px solid var(--rule);border-radius:3px;color:var(--soft)}
+.tag.warn{color:var(--warn);border-color:currentColor}
+.save{display:grid;grid-template-columns:minmax(0,1fr) 7em;gap:10px;margin-top:16px;align-items:start}
+input[type=text],input[type=number],textarea{font:16px/1.4 "WDJ Body","Hiragino Sans",system-ui,sans-serif;color:var(--ink);background:var(--page);border:1px solid var(--rule);border-radius:6px;padding:0 12px;min-height:46px;width:100%;box-shadow:inset 0 1px 2px rgba(0,0,0,.08)}
+textarea{padding:10px 12px;font-family:ui-monospace,Menlo,monospace;min-height:120px;resize:vertical;display:block}
+#saveNote{font-size:13px;color:var(--soft);margin:8px 0 0}
+details{margin-top:16px;border-top:1px solid var(--rule);padding-top:8px}
+summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44px;display:flex;align-items:center}
+details h3{font-size:14px;margin:12px 0 0}
+.fix{margin:6px 0 0;padding-left:1.2em;font-size:14px}.fix li{margin:4px 0}
+table.ph{border-collapse:collapse;width:100%;margin-top:6px}
+.ph td,.ph th{padding:7px 4px;border-bottom:1px solid var(--rule);text-align:left;font-size:14px}
+.ph th{font-size:12px;color:var(--soft)}
+.n{text-align:right!important;white-space:nowrap;font-variant-numeric:tabular-nums}
+.src{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.src .cap{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--soft)}
+.panel{margin-top:16px}
+label.slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:108px;border-radius:8px;background:var(--page);box-shadow:inset 0 2px 4px rgba(0,0,0,.16);cursor:pointer;text-align:center;padding:14px;position:relative}
+label.slot::before{content:"";width:58%;height:6px;border-radius:3px;background:var(--ink);opacity:.75;margin-bottom:10px}
+label.slot b{font-size:16px}
+label.slot span{font-size:13px;color:var(--soft)}
+label.slot input{position:absolute;opacity:0;width:1px;height:1px}
+.hint{font-size:13px;color:var(--soft);margin:10px 0 0}
+.row{display:flex;gap:10px;margin-top:10px}.row .key{width:auto;padding:0 18px}
+.key.lite{color:var(--ink);background:linear-gradient(light-dark(#f7f8f8,#2a2f32),light-dark(#e2e5e6,#23272a));box-shadow:0 3px 0 light-dark(#aab0b4,#0d0f10),inset 0 1px 0 rgba(255,255,255,.5)}
+.samples{display:grid;gap:0;border-top:1px solid var(--rule)}
+.samples button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:0;border-bottom:1px solid var(--rule);background:none;color:var(--ink);padding:12px 2px;min-height:52px;font-size:15px}
+.samples button span{font-size:12.5px;color:var(--soft);white-space:nowrap}
+.opts{display:grid;gap:10px;margin-top:8px}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) 8em;gap:10px;align-items:center;font-size:15px}
+#err{margin:12px 0 0;color:var(--warn);font-size:14px;font-weight:700}
+
+/* アルバム・聴き比べ（構成は以前のまま、見た目だけ合わせる） */
+.muted{color:var(--soft);font-size:14px}
+.month{margin:24px 0 8px;font-size:16px;font-weight:700;display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline}
+.month span{font-size:13px;font-weight:500;color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}
+.walk{background:var(--plate);border:1px solid var(--rule);border-radius:7px;overflow:hidden;display:flex;flex-direction:column}
+.walk .jk{background:var(--bezel);padding:7px}
+.walk .jk svg{display:block;width:100%;height:auto;border-radius:3px}
+.walk .body{padding:10px 11px 12px;display:flex;flex-direction:column;gap:5px;flex:1}
+.walk .ttl{font-weight:700;line-height:1.35;overflow-wrap:anywhere;font-size:15px}
+.walk .meta{font-size:12.5px;color:var(--soft);line-height:1.5}
+.walk .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:auto;padding-top:6px}
+.walk .acts .key{min-height:38px;font-size:13px;padding:0 4px}
+.same{font-size:12px;font-weight:700;color:var(--soft)}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.slotc{background:var(--plate);border:1px solid var(--rule);border-radius:7px;padding:12px}
+.slotc .cmini{background:var(--bezel);border-radius:6px;padding:6px;margin:10px 0}
+.slotc .cmini svg{display:block;width:100%;height:40px;background:var(--lcd);color:var(--lcdInk);border-radius:3px}
+.dialog{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;padding:16px;z-index:9}
+.dialog.on{display:grid}.dialog .plate{max-width:380px;width:100%}
+.credit{font-size:12.5px;color:var(--soft);margin-top:28px}.credit a{color:inherit}
+
+/* ===== アプリの骨組み：下のタブバー、ミニプレーヤー、下から出るシート ===== */
+html{-webkit-text-size-adjust:100%}
+.wrap{padding:calc(14px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+body.hasmini .wrap{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
+button,label.slot,.tabbar button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--bezel);padding:6px max(8px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));box-shadow:0 -10px 24px rgba(0,0,0,.18)}
+.tabbar .in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;max-width:560px;margin:0 auto}
+.tabbar button{border:0;background:none;color:#a7b0b4;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;line-height:1.2;border-radius:10px;transition:background .12s}
+.tabbar button svg{width:26px;height:26px}
+.tabbar button[aria-selected=true]{color:#ffd94d}
+.tabbar button:active{background:rgba(255,255,255,.08)}
+.mini{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom));width:min(560px,calc(100% - 20px));z-index:7;background:var(--bezel);border-radius:14px;padding:6px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.mini .scr{flex:1;min-width:0;min-height:46px;border:0;border-radius:6px;background:var(--lcd);color:var(--lcdInk);padding:4px 10px;text-align:left;display:flex;flex-direction:column;justify-content:center;box-shadow:inset 0 1px 3px rgba(0,0,0,.3)}
+.mini .scr b{font-weight:400;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini .scr span{font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini[data-light=eve]{--lcd:#f1b457;--lcdInk:#3a2105}.mini[data-light=night]{--lcd:#58d3c4;--lcdInk:#052f2a}
+.mini .mp{flex:none;width:56px;min-height:46px;border:0;border-radius:10px;display:grid;place-items:center;color:#1d1a0c;background:linear-gradient(var(--yel1),var(--yel2));box-shadow:0 3px 0 var(--yelEdge)}
+.mini .mp:active{transform:translateY(2px);box-shadow:0 1px 0 var(--yelEdge)}
+.mini .mp svg{width:20px;height:20px}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;margin-top:18px;font-size:16px}
+#tab-album>.plate:first-child,#tab-cmp>.plate:first-child{margin-top:0}
+.cta svg{width:22px;height:22px}
+.ctahint{margin:8px 2px 0;font-size:13px;color:var(--soft);text-align:center}
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(10,12,14,.5);opacity:0;visibility:hidden;transition:opacity .22s,visibility 0s .22s}
+.scrim.on{opacity:1;visibility:visible;transition:opacity .22s}
+.sheet{position:fixed;left:50%;bottom:0;z-index:21;width:min(560px,100%);max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:var(--plate);border-radius:20px 20px 0 0;padding:8px max(16px,env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));transform:translate(-50%,100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s .28s;box-shadow:0 -12px 30px rgba(0,0,0,.25)}
+.sheet.on{transform:translate(-50%,0);visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--rule);margin:2px auto 10px}
+.sheet .hd{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sheet .hd h2{margin:0;font-size:19px;outline:none}
+.sheet .close{width:auto;min-height:44px;padding:0 16px}
+.sheet #entry{border:0;background:none;padding:0;margin:0}
+.screen.enter{animation:enter .2s ease-out}
+@keyframes enter{from{opacity:0;transform:translateY(8px)}}
+@media(orientation:landscape) and (max-height:520px){.map{aspect-ratio:auto;height:34vh}.tabbar button{min-height:44px;flex-direction:row;gap:8px}.mini{bottom:calc(60px + env(safe-area-inset-bottom))}}
+#toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+body.hasmini #toast{bottom:calc(144px + env(safe-area-inset-bottom))}
+.about{margin-top:26px}
+.about summary{color:var(--soft)}
+@media(prefers-reduced-motion:reduce){.sheet,.sheet.on,.scrim,.scrim.on,.tabbar button{transition:none}.screen.enter{animation:none}}
+
+/* ===== v9：Inspicado の見本を参考にした一覧・メニュー・数字・つまみ ===== */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;padding:12px 0 14px;border-bottom:2px solid var(--ink)}
+.stats small{display:block;font-size:12px;color:var(--soft);line-height:1.3}
+.stats b{display:block;font-size:clamp(20px,6vw,26px);line-height:1.15;font-weight:400;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stats b span{font-size:14px;margin-left:2px}
+.spec em{display:block;font-style:normal;font-size:12.5px;color:var(--soft);line-height:1.35;margin-top:2px}
+.spec b.long{font-size:15px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+#cmpTableWrap table{table-layout:fixed}#cmpTableWrap th:first-child{width:6.5em}#cmpTableWrap td.n{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.alist{border-top:1px solid var(--rule);margin-top:4px}
+.arow{display:grid;grid-template-columns:64px minmax(0,1fr) 44px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+.arow .go{display:contents;cursor:pointer}
+.arow .th{width:64px;height:64px;border-radius:6px;overflow:hidden;background:var(--bezel);padding:4px;position:relative;border:0;cursor:pointer}
+.arow .th svg{display:block;width:100%;height:100%;border-radius:3px}
+.arow .th i{position:absolute;inset:4px;border-radius:3px;display:none;place-items:center;background:rgba(0,0,0,.45);color:#fff}
+.arow .th i svg{width:22px;height:22px;background:none}
+.arow.on .th i{display:grid}
+.arow .tx{min-width:0;border:0;background:none;text-align:left;padding:4px 0;color:var(--ink);font:inherit;cursor:pointer}
+.arow .tx b{display:block;font-weight:400;font-size:16px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arow .tx span{display:block;font-size:13px;color:var(--soft);line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arow.on .tx b{color:light-dark(#8a6a00,#ffd94d)}
+.arow .more{width:44px;height:44px;border:0;background:none;color:var(--soft);border-radius:22px;display:grid;place-items:center}
+.arow .more:active{background:var(--rule)}
+.arow .more svg{width:22px;height:22px}
+.month{margin:22px 0 2px}
+.empty{text-align:center;padding:40px 12px 28px}
+.empty h3{margin:0;font-size:19px}
+.empty p{margin:6px auto 18px;color:var(--soft);font-size:14px;max-width:22em}
+.empty .key{width:auto;padding:0 22px;display:inline-flex;align-items:center;gap:8px}
+#act .who{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;padding:4px 0 12px;border-bottom:1px solid var(--rule)}
+#act .who .th{width:72px;height:72px;border-radius:6px;background:var(--bezel);padding:4px}
+#act .who .th svg{display:block;width:100%;height:100%;border-radius:3px}
+#act .who b{display:block;font-weight:400;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+#act .who span{display:block;font-size:13px;color:var(--soft)}
+#act .opt{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;text-align:left;padding:0 4px;border-bottom:1px solid var(--rule)}
+#act .opt:active{background:var(--rule)}
+#act .opt svg{width:22px;height:22px;flex:none;color:var(--soft)}
+#act .opt.warn,#act .opt.warn svg{color:var(--warn)}
+#act .cancel{width:100%;margin-top:14px}
+.seekw{position:relative;height:30px;margin:2px 0 -4px}
+.seek{-webkit-appearance:none;appearance:none;position:absolute;left:0;right:0;top:-7px;width:100%;height:44px;margin:0;background:none;color:inherit;cursor:pointer}
+.seek:disabled{cursor:default;opacity:.35}
+.seek::-webkit-slider-runnable-track{height:4px;background:currentColor;opacity:.9;border-radius:2px}
+.seek::-moz-range-track{height:4px;background:currentColor;border-radius:2px}
+.seek::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;background:currentColor;border:3px solid var(--lcd);outline:2px solid currentColor;border-radius:2px}
+.seek::-moz-range-thumb{width:14px;height:14px;background:currentColor;border:3px solid var(--lcd);border-radius:2px}
+.seek:focus-visible{outline:none}.seek:focus-visible::-webkit-slider-thumb{outline:3px solid #2f7de1}
+@media(max-width:600px){.cmp{grid-template-columns:minmax(0,1fr)}.opt{grid-template-columns:minmax(0,1fr) 7em}}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translate(-50%,24px);opacity:0;visibility:hidden;background:var(--bezel);color:#e9ecec;border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;font-size:15px;line-height:1.4;width:max-content;max-width:calc(100% - 28px);min-height:48px;box-shadow:0 8px 20px rgba(0,0,0,.35);transition:transform .2s ease-out,opacity .2s ease-out,visibility 0s .2s;z-index:10}
+#toast.on{transform:translate(-50%,0);opacity:1;visibility:visible;transition:transform .2s ease-out,opacity .2s ease-out}
+#toast .key{width:auto;flex:none;white-space:nowrap;min-height:38px;padding:0 14px;font-size:14px;color:#1d1a0c;background:linear-gradient(var(--yel1),var(--yel2));box-shadow:0 3px 0 var(--yelEdge)}
+#toast:not(.act){padding-right:16px}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
+.shake{animation:shake .32s ease-out}
+@media(prefers-reduced-motion:reduce){#toast,#toast.on{transition:none}.shake{animation:none}.blink,.led.busy i{animation:none}.lcd{transition:none}.key,.play{transition:none}}
+
+/* ===== 再生画面（音楽アプリの形：上に∨、大きな絵、曲名、つまみ、操作） ===== */
+#toast{z-index:30}.dialog{z-index:31}
+.np{position:fixed;inset:0;z-index:15;display:flex;flex-direction:column;align-items:center;overflow:auto;overscroll-behavior:contain;
+  --glow:#aebaa1;color:#eceeef;background:radial-gradient(120% 62% at 50% 22%,color-mix(in srgb,var(--glow) 30%,transparent),transparent 70%),#101214;
+  padding:calc(4px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+  transform:translateY(100%);visibility:hidden;transition:transform .2s ease-in,visibility 0s linear .2s}
+.np.on{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.np[data-light=eve]{--glow:#f1b457}.np[data-light=night]{--glow:#58d3c4}
+.np>*{width:min(440px,100%)}
+.nph{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px}
+.nph .ctx{flex:1;text-align:center;font-size:13px;color:#a4abb0;line-height:1.3}
+.np .ib{width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.08);color:#eceeef;display:grid;place-items:center;cursor:pointer;flex:none}
+.np .ib svg{width:24px;height:24px}
+.np .ib[hidden]{display:block!important;visibility:hidden}
+.npart{flex:none;margin:10px auto 0;width:min(100%,38dvh,360px);aspect-ratio:1;border-radius:18px;padding:6%;background:var(--glow);box-shadow:0 18px 40px rgba(0,0,0,.5),inset 0 2px 6px rgba(0,0,0,.25)}
+.np[data-light=day] .npart{color:#18241a}.np[data-light=eve] .npart{color:#3a2105}.np[data-light=night] .npart{color:#052f2a}
+.npart svg{display:block;width:100%;height:100%}
+.npart .ghost{opacity:.08}
+.npinfo{margin-top:22px}
+.npinfo h2{margin:0;font-size:24px;line-height:1.3;font-weight:400;overflow-wrap:anywhere;outline-offset:4px}
+.npinfo p{margin:4px 0 0;font-size:15px;color:#a4abb0;line-height:1.5}
+.npseek{margin-top:14px}
+.npseek input{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:transparent;cursor:pointer;--pc:0%}
+.npseek input::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,var(--yel1) var(--pc),rgba(255,255,255,.2) var(--pc))}
+.npseek input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:8px;margin-top:-5.5px;background:#fff;border:0;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.npseek input::-moz-range-track{height:5px;border-radius:3px;background:linear-gradient(90deg,var(--yel1) var(--pc),rgba(255,255,255,.2) var(--pc))}
+.npseek input::-moz-range-thumb{width:16px;height:16px;border-radius:8px;background:#fff;border:0}
+.npseek input:disabled{opacity:.45;cursor:default}
+.nptime{display:flex;justify-content:space-between;margin-top:-6px;font-size:13px;color:#a4abb0;font-variant-numeric:tabular-nums}
+.npst{min-height:20px;margin:6px 0 0;font-size:13px;color:var(--yel1);text-align:center}
+.npctl{display:flex;align-items:center;justify-content:center;gap:clamp(20px,9vw,44px);margin-top:6px}
+.npctl button{border:0;background:none;color:#eceeef;display:grid;place-items:center;cursor:pointer;width:60px;height:60px;border-radius:30px}
+.npctl button svg{width:34px;height:34px}
+.npctl button:disabled{opacity:.3;cursor:default}
+.npctl .big{width:78px;height:78px;border-radius:39px;background:linear-gradient(var(--yel1),var(--yel2));color:#202529;box-shadow:0 4px 0 var(--yelEdge),0 10px 24px rgba(0,0,0,.45);transition:transform .1s}
+.npctl .big:active{transform:translateY(3px);box-shadow:0 1px 0 var(--yelEdge),0 6px 16px rgba(0,0,0,.45)}
+.npctl .big svg{width:36px;height:36px}
+.npopt{display:flex;justify-content:space-around;margin-top:auto;padding-top:14px}
+.npopt button{border:0;background:none;color:#a4abb0;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:76px;min-height:52px;padding:4px 6px;font:inherit;font-size:12px;cursor:pointer;border-radius:12px}
+.npopt button svg{width:24px;height:24px}
+.npopt button[aria-pressed=true]{color:var(--yel1)}
+.np button:focus-visible{outline:3px solid var(--yel1);outline-offset:2px}
+@media(max-height:700px){.npart{width:min(100%,35dvh,360px)}.npinfo{margin-top:14px}.npopt{padding-top:8px}}
+body.npon #toast{bottom:auto;top:calc(60px + env(safe-area-inset-top))}
+@media(prefers-reduced-motion:reduce){.np,.np.on{transition:none}.npctl .big{transition:none}}
+
+/* ===== アルバム：検索と並べ替え、月ごとのアルバム ===== */
+.tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:14px}
+.tools[hidden]{display:none}.srch{position:relative}
+.srch>svg{position:absolute;left:12px;top:12px;width:22px;height:22px;color:var(--soft);pointer-events:none}
+.srch input{font:16px/1.4 "WDJ Body","Hiragino Sans",system-ui,sans-serif;color:var(--ink);background:var(--plate);border:1px solid var(--rule);border-radius:9px;padding:0 46px 0 42px;height:46px;width:100%;-webkit-appearance:none;appearance:none;margin:0}
+.srch input::placeholder{color:var(--soft);opacity:1}.srch input::-webkit-search-cancel-button{display:none}
+.srch button{position:absolute;right:1px;top:1px;width:44px;height:44px;border:0;background:none;color:var(--soft);display:grid;place-items:center;cursor:pointer}
+.srch button[hidden]{display:none}.srch button svg{width:20px;height:20px}
+.srt{position:relative;display:block}
+.srt select{font:16px/1.4 "WDJ Body","Hiragino Sans",system-ui,sans-serif;color:var(--ink);background:var(--plate);border:1px solid var(--rule);border-radius:9px;height:46px;padding:0 34px 0 12px;-webkit-appearance:none;appearance:none;max-width:44vw;cursor:pointer}
+.srt svg{position:absolute;right:9px;top:13px;width:20px;height:20px;color:var(--soft);pointer-events:none}
+#albCount{margin:12px 2px 4px}
+.mhead{display:grid;grid-template-columns:56px minmax(0,1fr) 24px;gap:12px;align-items:center;width:100%;margin:24px 0 8px;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.mhead b{display:block;font-size:19px;font-weight:400;line-height:1.35}
+.mhead span{display:block;font-size:13px;color:var(--soft);line-height:1.45}
+.mhead>svg{width:22px;height:22px;color:var(--soft)}
+.mhead:active{opacity:.65}
+.mcover{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;border-radius:7px;background:var(--bezel);aspect-ratio:1;overflow:hidden}
+.mcover.one{grid-template-columns:1fr}
+.mcover svg{display:block;width:100%;height:100%;border-radius:2px}
+.mback{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-6px 0 6px -6px;padding:0 12px 0 4px;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+.mback svg{width:22px;height:22px}
+.mtop{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;align-items:end}
+.mtop .mcover{padding:5px;gap:3px;border-radius:12px}
+.mtop h2{margin:0 0 10px;font-size:clamp(22px,6.6vw,28px);line-height:1.25;font-weight:400;outline-offset:4px}
+.mplay{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border:0;border-radius:9px;font:inherit;font-size:16px;color:#1d1a0c;background:linear-gradient(var(--yel1),var(--yel2));box-shadow:0 3px 0 var(--yelEdge);cursor:pointer}
+.mplay svg{width:20px;height:20px}.mplay:active{transform:translateY(2px);box-shadow:0 1px 0 var(--yelEdge)}
+.stats em{display:block;font-style:normal;font-size:12px;color:var(--soft);line-height:1.35;margin-top:3px}
+.gbars{margin:0;padding:0;list-style:none}
+.gbars li{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3em;gap:10px;align-items:center;min-height:30px;font-size:14px}
+.gbars i{display:block;height:12px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--ink) 0 6px,transparent 6px 8px)}
+.gbars em{font-style:normal;text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
+.msec{margin:22px 0 6px;font-size:16px;font-weight:400}
+.gchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 18px}
+.gchips button{min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:9px;background:var(--plate);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+#tab-album button:focus-visible,#tab-album input:focus-visible,#tab-album select:focus-visible{outline:3px solid light-dark(#8a6a00,#ffd94d);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.mplay{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section class="unit" id="player" aria-label="プレーヤー">
+  <div class="top"><p class="logo">WALK DJ</p><span class="led" id="led"><i aria-hidden="true"></i>再生</span></div>
+  <div class="bezel">
+    <div class="lcd dot" id="lcd">
+      <svg class="map" id="routeSvg" role="img" aria-label="歩いた道"></svg>
+      <div class="read"><div class="big" id="lGenre">--</div><div class="big r" id="lBpm">---</div><div class="sm" id="lKey">散歩を読み込んでください</div><div class="sm r"><span id="tNow">0:00</span>/<span id="tAll">0:00</span></div></div>
+      <svg class="bars" id="tlSvg" role="img" aria-label="曲の場面"></svg>
+      <div class="seekw"><input type="range" class="seek" id="seek" min="0" max="100" step="0.5" value="0" disabled aria-label="曲の再生位置"></div>
+      <div class="st"><span id="status" role="status"></span><span id="lStep"></span></div>
+    </div>
+  </div>
+  <p class="label" id="nowLabel" hidden><b id="nowTitle"></b><span id="nowSub"></span></p>
+  <button class="play" id="playBtn" type="button" disabled></button>
+</section>
+
+<main>
+<section id="tab-new" class="screen">
+  <button type="button" class="key cta" id="openSheet"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="ctaLabel">散歩を読み込む</span></button>
+  <p class="ctahint" id="ctaHint">GPXファイル、貼り付け、サンプルから選べます</p>
+  <div class="plate" id="result" hidden>
+    <h2 id="resTitle"></h2>
+    <p class="sub" id="resSub"></p>
+    <div class="stats" id="resStats"></div>
+    <table class="spec"><thead><tr><th>散歩</th><th>曲</th></tr></thead><tbody id="resMap"></tbody></table>
+    <div class="tags" id="resChips"></div>
+    <div class="save"><input type="text" id="titleIn" maxlength="40" aria-label="曲のタイトル"><button type="button" class="key" id="saveBtn">保存</button></div>
+    <p id="saveNote"></p>
+    <details>
+      <summary>曲の作り方をくわしく見る</summary>
+      <h3>曲を整えた内容</h3>
+      <ul class="fix" id="resFix"></ul>
+      <h3>曲の場面</h3>
+      <table class="ph"><thead><tr><th>場面</th><th class="n">散歩の時間</th><th class="n">曲の中の位置</th></tr></thead><tbody id="resPhases"></tbody></table>
+    </details>
+  </div>
+
+</section>
+
+<section id="tab-album" class="screen" hidden>
+  <h2 id="albumH" style="margin:4px 2px 0;font-size:22px">散歩アルバム</h2><p class="muted" id="storeNote" style="margin:2px 2px 0">読み込み中…</p>
+  <div class="tools" id="albumTools" hidden>
+    <div class="srch"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg><input type="search" id="albQ" aria-label="アルバムの曲を探す" placeholder="曲を探す" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" id="albQx" aria-label="検索の文字を消す" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <label class="srt"><select id="albSort" aria-label="並べ替え"><option value="new">新しい順</option><option value="old">古い順</option><option value="dist">距離が長い順</option><option value="bpm">テンポが速い順</option><option value="title">曲名順</option></select><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg></label>
+  </div>
+  <p class="muted" id="albCount" role="status" hidden></p>
+  <div id="albumList"></div>
+  <details class="about"><summary>このアプリについて（使っている音と文字）</summary><p class="credit" style="margin-top:8px">楽器の音：ピアノは Splendid Grand Piano（パブリックドメイン）、ビブラフォン・カリンバ・ドラム類・打楽器（コンガ、ボンゴ、クラベス、カウベル、タンバリン、トライアングル、ギロ、アゴゴ、ウッドブロック、カバサ）は <a href="https://github.com/sgossner/VCSL">VCSL</a>（CC0）、ウッドベースは D. Smolken のサンプル（CC0）、エレピ・エレキベース・パッド・ストリングス・ギター・フルート・マリンバ・オルゴール・アコーディオン・ミュートトランペット・オルガン・エレキギター・琴・尺八・スチールドラム・クラリネット・ハープ・バンジョー・シンセベースは <a href="https://github.com/gleitz/midi-js-soundfonts">FluidR3_GM</a>（CC BY 3.0）。いずれも <a href="https://github.com/danigb/samples">danigb/samples</a> と gleitz/midi-js-soundfonts で配布されているものです。キックはアプリ内で合成しています。文字は <a href="https://fonts.google.com/specimen/RocknRoll+One">RocknRoll One</a>（Fontworks、SIL Open Font License 1.1）、液晶の文字は <a href="https://fonts.google.com/specimen/DotGothic16">DotGothic16</a>（Fontworks、SIL Open Font License 1.1。使う文字だけに絞っています）を同梱しています。</p></details>
+</section>
+
+<section id="tab-cmp" class="screen" hidden>
+  <h2 style="margin:4px 2px 0;font-size:22px">聴き比べ</h2><p class="muted" style="margin:2px 2px 0">アルバムで曲の「…」から A・B を選ぶと、ここに並びます。</p>
+  <div class="cmp" id="cmpSlots"></div>
+  <div class="plate" style="padding:4px 14px" id="cmpTableWrap"></div>
+</section>
+
+
+</main>
+</div>
+
+<nav class="tabbar" aria-label="画面の切り替え"><div class="in" role="tablist">
+  <button type="button" role="tab" data-tab="new" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></svg><span>作る</span></button>
+  <button type="button" role="tab" data-tab="album" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="8.5" cy="12.5" r="2"/><circle cx="15.5" cy="12.5" r="2"/><path d="M6 3h12"/></svg><span>アルバム</span></button>
+  <button type="button" role="tab" data-tab="cmp" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V9M12 20V4M17 20v-8"/></svg><span>聴き比べ</span></button>
+</div></nav>
+<div class="mini dot" id="mini" hidden><button type="button" class="scr" id="miniGo" aria-label="再生画面を開く"><b id="miniTitle"></b><span id="miniSub"></span></button><button type="button" class="mp" id="miniPlay" aria-label="再生"></button></div>
+<div class="np" id="np" role="dialog" aria-modal="true" aria-labelledby="npTitle" aria-hidden="true" data-light="day">
+  <div class="nph"><button type="button" class="ib" id="npClose" aria-label="再生画面を閉じる"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><span class="ctx" id="npCtx"></span><button type="button" class="ib" id="npMore" aria-label="この曲の操作"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg></button></div>
+  <div class="npart"><svg id="npArt" role="img" aria-label="歩いた道"></svg></div>
+  <div class="npinfo"><h2 id="npTitle" tabindex="-1"></h2><p id="npSub"></p></div>
+  <div class="npseek"><input type="range" id="npSeek" min="0" max="100" step="0.5" value="0" disabled aria-label="曲の再生位置"><div class="nptime"><span id="npNow">0:00</span><span id="npLeft">-0:00</span></div></div>
+  <p class="npst" id="npStatus" aria-live="polite"></p>
+  <div class="npctl"><button type="button" id="npPrev" aria-label="前の曲"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14"/><path d="M19 5L9 12l10 7z" fill="currentColor"/></svg></button><button type="button" class="big" id="npPlay" aria-label="再生"></button><button type="button" id="npNext" aria-label="次の曲"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14"/><path d="M5 5l10 7-10 7z" fill="currentColor"/></svg></button></div>
+  <div class="npopt"><button type="button" id="npCont" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M16 15l4 3-4 3z" fill="currentColor"/></svg><span>続けて再生</span></button><button type="button" id="npAlbum"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="8.5" cy="12.5" r="2"/><circle cx="15.5" cy="12.5" r="2"/><path d="M6 3h12"/></svg><span>アルバム</span></button><button type="button" id="npRep" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 014-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 01-4 4H4"/><path d="M11.5 10.5L13 9.5v5"/></svg><span>1曲くり返し</span></button></div>
+</div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="entryTitle" aria-hidden="true">
+  <div class="hd"><h2 id="entryTitle" tabindex="-1">散歩を読み込む</h2><button type="button" class="key lite close" id="closeSheet">閉じる</button></div>
+  <div class="plate" id="entry">
+        <p class="sub">散歩の記録（GPX）から、その日の1曲を作ります。</p>
+    <div class="src" role="tablist" aria-label="読み込み方">
+      <div class="cap"><span class="lamp" aria-hidden="true"></span><button type="button" class="key" role="tab" data-src="file" aria-selected="true">ファイル</button></div>
+      <div class="cap"><span class="lamp" aria-hidden="true"></span><button type="button" class="key" role="tab" data-src="paste" aria-selected="false">貼り付け</button></div>
+      <div class="cap"><span class="lamp" aria-hidden="true"></span><button type="button" class="key" role="tab" data-src="sample" aria-selected="false">サンプル</button></div>
+    </div>
+    <div class="panel" data-panel="file">
+      <label class="slot"><b>GPXファイルを選ぶ</b><span>「ファイル」アプリなどから選べます</span><input type="file" id="gpx" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label>
+      <p class="hint">PlainWalkの場合：散歩を開き、右上の「…」から「GPX で書き出す」。</p>
+    </div>
+    <div class="panel" data-panel="paste" hidden>
+      <textarea id="gpxText" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="GPXの中身" placeholder="&lt;?xml … &gt; から &lt;/gpx&gt; までを貼り付け"></textarea>
+      <div class="row"><button type="button" class="key" id="pasteBtn">この内容で作る</button><button type="button" class="key lite" id="pasteClear">消す</button></div>
+    </div>
+    <div class="panel" data-panel="sample" hidden>
+      <div class="samples" id="samples"></div>
+      <p class="hint">サンプルは架空の散歩データです。</p>
+    </div>
+    <p id="err" role="alert" hidden></p>
+    <details>
+      <summary>くわしい設定（歩数・歩幅）</summary>
+      <div class="opts">
+        <div class="opt"><label for="steps">歩数（分かれば）</label><input type="number" id="steps" inputmode="numeric" min="0" placeholder="空欄可"></div>
+        <div class="opt"><label for="stride">歩幅（cm）</label><input type="number" id="stride" inputmode="numeric" min="40" max="120" value="70"></div>
+      </div>
+      <p class="hint">歩数が空欄のときは「速さ ÷ 歩幅」で歩数を推定します。</p>
+    </details>
+  </div>
+</div>
+<div class="scrim" id="actScrim"></div>
+<div class="sheet" id="act" role="dialog" aria-modal="true" aria-labelledby="actTitle" aria-hidden="true">
+  <div class="who"><div class="th" id="actTh"></div><div><b id="actTitle" tabindex="-1"></b><span id="actSub"></span></div></div>
+  <button type="button" class="opt" data-a="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>再生する</button>
+  <button type="button" class="opt" data-a="A"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 20V9M12 20V4M17 20v-8"/></svg>聴き比べの A にする</button>
+  <button type="button" class="opt" data-a="B"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 20V9M12 20V4M17 20v-8"/></svg>聴き比べの B にする</button>
+  <button type="button" class="opt warn" data-a="del"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>アルバムから削除</button>
+  <button type="button" class="key lite cancel" id="actNo">キャンセル</button>
+</div>
+<div class="dialog" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgMsg"><div class="plate"><p id="dlgMsg" style="margin-top:0"></p><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="key lite" id="dlgNo" style="width:auto;padding:0 18px">やめる</button><button type="button" class="key" id="dlgYes" style="width:auto;padding:0 18px">削除する</button></div></div></div>
+
+<div id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" class="key" id="toastBtn" hidden></button></div>
+
+<script src="engine.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ===== 1. GPX の読み込み =====
+function parseGPX(text){
+  const doc=new DOMParser().parseFromString(text,'application/xml');
+  if(doc.getElementsByTagName('parsererror').length)throw new Error('GPXとして読めませんでした。貼り付けた場合は、最後の <\/gpx> まで入っているか確かめてください');
+  let nodes=[...doc.getElementsByTagName('trkpt')];
+  if(!nodes.length)nodes=[...doc.getElementsByTagName('rtept')];
+  const pts=[];
+  for(const n of nodes){
+    const lat=+n.getAttribute('lat'),lon=+n.getAttribute('lon');
+    const te=n.getElementsByTagName('time')[0],ee=n.getElementsByTagName('ele')[0];
+    const t=te?Date.parse(te.textContent.trim()):NaN;
+    if(!isFinite(lat)||!isFinite(lon)||!isFinite(t))continue;
+    const e=ee?parseFloat(ee.textContent):NaN;
+    pts.push({t,lat,lon,ele:isFinite(e)?e:null});
+  }
+  if(pts.length<10)throw new Error('時刻つきの記録点が足りません（'+pts.length+'点）。時刻が入ったGPXが必要です');
+  pts.sort((a,b)=>a.t-b.t);
+  return pts;
+}
+const R=6371000,rad=Math.PI/180;
+function hav(a,b){const dl=(b.lat-a.lat)*rad,dn=(b.lon-a.lon)*rad;const x=Math.sin(dl/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+
+// ===== 2. 集計（5秒ごとにそろえ、1分ごとの表と6項目を出す） =====
+function analyze(pts,opt){
+  const t0=pts[0].t,t1=pts[pts.length-1].t,dur=(t1-t0)/1000;
+  if(dur<120)throw new Error('記録が2分未満です');
+  const hasEle=pts.filter(p=>p.ele!=null).length>pts.length*.5;
+  // 5秒の格子に線形補間
+  const g=[];let j=0;
+  for(let s=0;s<=dur;s+=5){
+    const t=t0+s*1000;while(j<pts.length-2&&pts[j+1].t<t)j++;
+    const a=pts[j],b=pts[j+1],f=b.t>a.t?Math.min(1,Math.max(0,(t-a.t)/(b.t-a.t))):0;
+    const ele=hasEle&&a.ele!=null&&b.ele!=null?a.ele+(b.ele-a.ele)*f:(hasEle?(a.ele??b.ele):null);
+    g.push({s,lat:a.lat+(b.lat-a.lat)*f,lon:a.lon+(b.lon-a.lon)*f,ele});
+  }
+  const d=[0];for(let i=1;i<g.length;i++)d.push(hav(g[i-1],g[i]));
+  // 15秒の移動平均の速さで「止まっている」を判定（秒速0.35m未満）
+  const slow=g.map((_,i)=>{let s=0,c=0;for(let k=Math.max(1,i-1);k<=Math.min(g.length-1,i+1);k++){s+=d[k];c++}return c?s/(c*5)<.35:true});
+  let stops=0,stopped=0,run=0;const stopAt=[];
+  for(let i=1;i<g.length;i++){
+    if(slow[i]){run+=5}else{if(run>=30){stops++;stopped+=run;stopAt.push(g[i].s-run)}run=0}
+  }
+  if(run>=30){stopped+=run} // 最後の止まりは「立ち止まり」に数えない（散歩の終わり）
+  const dist=d.reduce((a,b)=>a+b,0);
+  const movingMin=Math.max(1,(dur-stopped)/60);
+  // 1分ごとの表
+  const nMin=Math.ceil(dur/60),spd=[],ele=[],stp=[],ew=[];
+  for(let m=0;m<nMin;m++){
+    let dd=0,st=0,es=0,ec=0,e0=null,e1=null;
+    for(let i=1;i<g.length;i++){if(Math.floor(g[i].s/60)!==m)continue;dd+=d[i];if(slow[i])st+=5;if(g[i].ele!=null){es+=g[i].ele;ec++}if(e0==null)e0=g[i-1];e1=g[i]}
+    spd.push(Math.round(dd));stp.push(st);ele.push(ec?+(es/ec).toFixed(1):null);
+    ew.push(e0&&e1?Math.round((e1.lon-e0.lon)*rad*R*Math.cos(e1.lat*rad)):0);
+  }
+  // 坂：30秒の移動平均にした標高の上りの合計
+  let ascent=0;
+  if(hasEle){const sm=g.map((_,i)=>{let s=0,c=0;for(let k=Math.max(0,i-3);k<=Math.min(g.length-1,i+3);k++)if(g[k].ele!=null){s+=g[k].ele;c++}return c?s/c:null});
+    let low=sm[0];for(const v of sm){if(v==null)continue;if(v<low)low=v;else if(v-low>=2){ascent+=v-low;low=v}}}
+  const perKm=dist>0?ascent/(dist/1000):0;
+  // ペースのむら：止まりの少ない分の速さの変動係数
+  const mv=spd.filter((v,i)=>stp[i]<20&&v>0);
+  const mean=mv.reduce((a,b)=>a+b,0)/Math.max(1,mv.length);
+  const sd=Math.sqrt(mv.reduce((a,b)=>a+(b-mean)**2,0)/Math.max(1,mv.length));
+  const cv=mean>0?sd/mean:0;
+  // 歩数→歩く速さ
+  const stride=(opt.stride||70)/100;
+  const steps=opt.steps>0?opt.steps:null;
+  const cadRaw=steps?steps/movingMin:(dist/movingMin)/stride;
+  // ルートの形
+  const s0=pts[0],sN=pts[pts.length-1],endGap=hav(s0,sN);
+  let shape='oneway';
+  if(endGap<Math.max(100,dist*.05)){
+    const half=Math.floor(g.length/2),A=g.slice(0,half),B=g.slice(half);let near=0,tot=0;
+    for(let i=0;i<A.length;i+=Math.max(1,Math.floor(A.length/24))){tot++;let best=1e9;for(let k=0;k<B.length;k+=2){const v=hav(A[i],B[k]);if(v<best)best=v}if(best<40)near++}
+    shape=near/tot>=.6?'outback':'loop';
+  }
+  // 曲がり具合：20mごとに区切った進む向きが、前から30度以上変わった回数（1kmあたり）
+  let bend=0;{const P=[g[0]];let acc=0;for(let i=1;i<g.length;i++){acc+=d[i];if(acc>=20){P.push(g[i]);acc=0}}
+    const hd=[];for(let i=1;i<P.length;i++)hd.push(Math.atan2(P[i].lat-P[i-1].lat,(P[i].lon-P[i-1].lon)*Math.cos(P[i].lat*rad)));
+    let nb=0;for(let i=1;i<hd.length;i++){let x=Math.abs(hd[i]-hd[i-1])*180/Math.PI;if(x>180)x=360-x;if(x>=30)nb++}
+    bend=nb/Math.max(.1,(P.length-1)*20/1000)}
+  // ジャケット用のルート（約80点）
+  const lat0=s0.lat,lon0=s0.lon,step=Math.max(1,Math.floor(g.length/80));
+  const route=[];for(let i=0;i<g.length;i+=step)route.push([Math.round((g[i].lon-lon0)*rad*R*Math.cos(lat0*rad)),Math.round((g[i].lat-lat0)*rad*R)]);
+  const st=new Date(t0);
+  return{
+    startISO:st.toISOString(),durMin:+(dur/60).toFixed(1),distM:Math.round(dist),steps,stride:opt.stride||70,estimated:!steps,hasEle,
+    stats:{min:Math.round(dur/60),cadRaw:Math.round(cadRaw),cad:Math.max(80,Math.min(130,Math.round(cadRaw))),vary:Math.min(100,Math.round(cv/.4*100)),cv:+cv.toFixed(3),stops,stoppedMin:+(stopped/60).toFixed(1),hour:st.getHours(),hill:Math.min(100,Math.round(perKm/30*100)),ascent:Math.round(ascent),perKm:+perKm.toFixed(1),stopRate:+(stops/(dur/60)*10).toFixed(2),stopPct:Math.round(stopped/dur*100),bend:+bend.toFixed(1)},
+    shape,stopAt,series:{spd,ele,stp,ew},route,start:[+s0.lat.toFixed(4),+s0.lon.toFixed(4)]
+  };
+}
+
+// ===== サンプル（架空）の散歩を作る =====
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(o){let h=2166136261;for(const c of JSON.stringify(o)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+const SAMPLES=[
+  {key:'park',name:'公園をひと回り（午後・60分）',date:'2026-11-08T14:10:00+09:00',min:60,speed:72,vary:.08,stops:[18,41],hill:4,shape:'loop',seed:11,bend:7},
+  {key:'morning',name:'朝の川沿い（30分・往復）',date:'2026-11-12T06:40:00+09:00',min:30,speed:76,vary:.1,stops:[],hill:3,shape:'outback',seed:22,bend:1},
+  {key:'night',name:'夜の寄り道（45分）',date:'2026-11-20T21:30:00+09:00',min:45,speed:70,vary:.35,stops:[9,17,26,33],hill:1,shape:'oneway',seed:33,bend:8},
+  {key:'brisk',name:'早歩きで駅まで（25分）',date:'2026-11-22T15:00:00+09:00',min:25,speed:86,vary:.06,stops:[],hill:2,shape:'oneway',seed:44,bend:2},
+  {key:'hill',name:'商店街でひと休み（50分）',date:'2026-11-24T16:00:00+09:00',min:50,speed:68,vary:.15,stops:[8,15,22,30,38],hill:4,shape:'loop',seed:55,bend:3},
+  {key:'late',name:'深夜のベンチ休憩（40分）',date:'2026-11-25T23:20:00+09:00',min:40,speed:58,vary:.12,stops:[6,14,22,30],stopLen:240,hill:2,shape:'loop',seed:66,bend:3}
+];
+function synthWalk(S){
+  const r=rng(S.seed),t0=Date.parse(S.date),lat0=35.6812,lon0=139.7671,pts=[];
+  const total=S.min*60;let x=0,y=0,head=r()*6.28,v=S.speed/60,el=20,phase=0,zig=0;
+  const outLen=total/2;const trail=[];
+  for(let s=0;s<=total;s+=5){
+    const stopping=S.stops.some(m=>s>=m*60&&s<m*60+(S.stopLen||45));
+    if(S.shape==='outback'&&s>outLen){const k=Math.max(0,trail.length-1-Math.round((s-outLen)/5));[x,y,el]=trail[k]}
+    else{
+      phase+=(r()-.5)*.5;v=Math.max(.5,S.speed/60*(1+S.vary*Math.sin(s/170+phase)));
+      if(!stopping){
+        if(S.bend&&r()<S.bend*v*5/1000){zig=zig?0:(r()<.5?1:-1)*(1+r()*.6);if(S.shape!=='loop')head+=zig||((r()<.5?1:-1)*(1+r()*.6))}
+        if(S.shape==='loop')head=2*Math.PI*s/total+Math.PI/2+(r()-.5)*.4+zig;else head+=(r()-.5)*(S.vary*1.2+.15);
+        x+=Math.cos(head)*v*5;y+=Math.sin(head)*v*5;
+        el+=S.hill*.04*Math.sin(s/(S.shape==='outback'?outLen/Math.PI:240))*(1+.3*(r()-.5));
+      }
+      trail.push([x,y,el]);
+    }
+    const jx=(r()-.5)*1.2,jy=(r()-.5)*1.2;
+    pts.push({t:t0+s*1000,lat:lat0+(y+jy)/(R*rad),lon:lon0+(x+jx)/(R*rad*Math.cos(lat0*rad)),ele:el});
+  }
+  return pts;
+}
+
+// ===== 3. 作曲（engine.js）とのつなぎ =====
+const tod=ENG.tod,INST_JA=ENG.INST_JA;
+const PHASE={intro:'歩きはじめ',outro:'おわり',break:'立ち止まり',fast:'速歩き',slow:'ゆっくり',mid:'ふつう'};
+const SHAPE={loop:'周回',outback:'往復',oneway:'片道'};
+const compCache=new Map();
+function plan(w){const k=w.id+':'+hash([w.stats,w.startISO,w.shape]);let p=compCache.get(k);if(!p){p=ENG.compose(w);compCache.set(k,p)}return p}
+let actx=null;function ctx(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)();window.__wdjCtx=actx}return actx}
+const render=(pl,rate,onProg)=>ENG.render(pl,rate,onProg);
+
+// ===== 表示の部品 =====
+function fmtT(s){s=Math.round(s);return Math.floor(s/60)+'分'+String(s%60).padStart(2,'0')+'秒'}
+function fmtC(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function fmtD(m){return m>=1000?(m/1000).toFixed(2)+'km':m+'m'}
+function fmtDate(iso){const d=new Date(iso);return (d.getMonth()+1)+'月'+d.getDate()+'日 '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')}
+const LIGHT=h=>{const l=tod(h).label;return l==='夜'?'night':l==='夕方'?'eve':'day'};
+const LCDC={day:['#aebaa1','#18241a'],eve:['#f1b457','#3a2105'],night:['#58d3c4','#052f2a']};
+// 場面ごとの棒の高さ（液晶のメーター）
+const LEVEL={fast:1,mid:.66,slow:.42,break:.12,intro:.28,outro:.28};
+
+// 歩いた道を液晶のドットに置きかえる
+function cellsOf(w,cols,rows){
+  const pts=w.route;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const [x,y] of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  const sc=Math.min((cols-5)/Math.max(1e-9,x1-x0),(rows-5)/Math.max(1e-9,y1-y0)),ox=(cols-1)/2-(x0+x1)/2*sc,oy=(rows-1)/2+(y0+y1)/2*sc;
+  const seq=[],seen=new Map(),ptIdx=[];let px=null,py=null;
+  const add=(x,y)=>{const k=x+','+y;if(!seen.has(k)){seen.set(k,seq.length);seq.push([x,y])}};
+  for(const [x,y] of pts){
+    const cx=Math.round(ox+x*sc),cy=Math.round(oy-y*sc);
+    if(px===null)add(cx,cy);else{const n=Math.max(Math.abs(cx-px),Math.abs(cy-py));for(let s=1;s<=n;s++)add(Math.round(px+(cx-px)*s/n),Math.round(py+(cy-py)*s/n))}
+    px=cx;py=cy;ptIdx.push(seq.length-1);
+  }
+  return {seq,ptIdx};
+}
+function routeDots(w,cols,rows,cell,frac,blink,reveal){
+  const {seq,ptIdx}=cellsOf(w,cols,rows),g=cell-1,lim=reveal==null?seq.length:Math.ceil(reveal*seq.length);
+  let o=`<defs><pattern id="gh${cols}" width="${cell}" height="${cell}" patternUnits="userSpaceOnUse"><rect width="${g}" height="${g}" fill="currentColor"/></pattern></defs><rect width="${cols*cell}" height="${rows*cell}" fill="url(#gh${cols})" class="ghost"/>`;
+  const curI=frac==null?-1:ptIdx[Math.min(ptIdx.length-1,Math.max(0,Math.round(frac*(ptIdx.length-1))))];
+  seq.forEach(([x,y],i)=>{if(i>=lim)return;const op=frac==null?.85:i<=curI?.92:.3;o+=`<rect x="${x*cell}" y="${y*cell}" width="${g}" height="${g}" fill="currentColor" opacity="${op}"/>`});
+  // 立ち止まった所：まわりを四角く囲む
+  const dur=w.durMin*60;
+  if(reveal==null)for(const s of (w.stopAt||[])){const c=seq[ptIdx[Math.min(ptIdx.length-1,Math.round(s/dur*(ptIdx.length-1)))]];if(!c)continue;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(dx||dy)o+=`<rect x="${(c[0]+dx)*cell}" y="${(c[1]+dy)*cell}" width="${g}" height="${g}" fill="currentColor" opacity=".55"/>`}
+  // 出発点：大きめの点
+  const s0=seq[0];o+=`<rect x="${s0[0]*cell-1}" y="${s0[1]*cell-1}" width="${g+2}" height="${g+2}" fill="currentColor"/>`;
+  if(curI>=0){const c=seq[curI];o+=`<rect x="${(c[0]-1)*cell}" y="${(c[1]-1)*cell}" width="${cell*3-1}" height="${cell*3-1}" fill="currentColor" ${blink?'class="blink"':''}/>`}
+  return o;
+}
+function routeSVG(svg,w,frac,reveal){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const cell=Math.max(5,Math.round(W/58)),cols=Math.floor(W/cell),rows=Math.floor(H/cell);
+  svg.setAttribute('viewBox',`0 0 ${cols*cell} ${rows*cell}`);
+  if(!w){let o=`<defs><pattern id="gh0" width="${cell}" height="${cell}" patternUnits="userSpaceOnUse"><rect width="${cell-1}" height="${cell-1}" fill="currentColor"/></pattern></defs><rect width="${cols*cell}" height="${rows*cell}" fill="url(#gh0)" class="ghost"/>`;svg.innerHTML=o;return}
+  svg.innerHTML=routeDots(w,cols,rows,cell,frac,frac!=null,reveal);
+}
+// 曲の場面を液晶のメーターで（高さ＝盛り上がり、上の印＝サビ）
+function barsSVG(svg,pl,pos,load){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  if(!pl){svg.innerHTML='';return}
+  const n=pl.n,gw=W/n,top=9,h=H-top;let o='';
+  const curS=pos==null?-1:Math.floor(pos/(4*pl.barSec));
+  pl.secs.forEach((x,i)=>{const xa=i*gw+1,w=Math.max(1,gw-2),lv=LEVEL[x.type],bh=Math.max(2,Math.round(h*lv));
+    o+=`<rect x="${xa}" y="${top}" width="${w}" height="${h}" fill="currentColor" class="ghost"/>`;
+    if(load!=null){if(i<Math.round(load*n))o+=`<rect x="${xa}" y="${top}" width="${w}" height="${h}" fill="currentColor" opacity=".9"/>`;return}
+    o+=`<rect x="${xa}" y="${top+h-bh}" width="${w}" height="${bh}" fill="currentColor" opacity="${pos==null?.85:i<curS?.92:i===curS?1:.32}" ${i===curS?'class="blink"':''}/>`;
+    if(x.chorus)o+=`<rect x="${xa}" y="2" width="${w}" height="3" fill="currentColor"/>`});
+  svg.innerHTML=o;
+}
+// アルバム用：液晶の小さな画面
+function jacketSVG(w){
+  const c=LCDC[LIGHT(w.stats.hour)],cell=4,cols=32,rows=32;
+  return `<svg viewBox="0 0 ${cols*cell} ${rows*cell}" role="img" aria-label="歩いた道の形" style="background:${c[0]};color:${c[1]}">${routeDots(w,cols,rows,cell,null,false).replace(/gh32/g,'gh'+hash(w.id)%1e6)}</svg>`;
+}
+const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>',STOP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z" fill="currentColor"/></svg>';
+
+// ===== 再生 =====
+let cur=null;let src=null,startAt=0,raf=0,playKey=null,drawTarget=null;
+function setPlayKey(on){$('playBtn').innerHTML=(on?STOP:PLAY)+(on?'停止':'再生');$('led').classList.toggle('on',on);const mp=$('miniPlay');if(mp){mp.innerHTML=on?STOP:PLAY;mp.setAttribute('aria-label',on?'停止':'再生')}npInfo();if(typeof posState==='function')posState()}
+let seekPos=0,seeking=false;
+// 曲を作っている間に別の再生を頼まれたら、古い頼みは鳴らさない（重なり防止）
+let playReq=0,pendingKey=null;
+function stop(keepPos){if(!keepPos)seekPos=0;playReq++;pendingKey=null;$('playBtn').disabled=false;$('led').classList.remove('busy');if(src){try{src.onended=null;src.stop()}catch(e){}src=null}cancelAnimationFrame(raf);playKey=null;setPlayKey(false);for(const b of document.querySelectorAll('[data-play]'))b.textContent=b.dataset.label;markRows();if(cur)setStatus(cur?'停止':'');redraw()}
+// ===== 作った曲の置き場 =====
+// 同じ散歩は作る画面・聴き比べで共有する。新しく使った3曲だけ残し、古い物は捨てる（iPhone のメモリ対策）
+const CACHE_MAX=3,bufCache=new Map(),bufPend=new Map();
+const cacheHas=id=>bufCache.has(id);
+function cacheGet(id){const b=bufCache.get(id);if(b){bufCache.delete(id);bufCache.set(id,b)}return b}
+function cachePut(id,b){bufCache.delete(id);bufCache.set(id,b);
+  for(const k of [...bufCache.keys()]){if(bufCache.size<=CACHE_MAX)break;if(src&&src.buffer===bufCache.get(k))continue;bufCache.delete(k)}}
+// 曲を作る（同じ散歩を作っている途中なら、それを待つ）
+function getBuf(w,onProg){const id=w.id,b=cacheGet(id);if(b)return Promise.resolve(b);
+  let pd=bufPend.get(id);
+  if(!pd){pd={ls:new Set()};bufPend.set(id,pd);const c=ctx();
+    pd.p=render(plan(w),c.sampleRate,(i,n)=>{for(const f of pd.ls)f(i,n)}).then(m=>{const buf=c.createBuffer(2,m.L.length,m.rate);buf.copyToChannel(m.L,0);buf.copyToChannel(m.R,1);cachePut(id,buf);return buf}).finally(()=>bufPend.delete(id))}
+  if(onProg)pd.ls.add(onProg);return pd.p}
+// 先に作っておく（失敗しても何もしない。押したときにもう一度作る）
+let preT=0;
+function prefetch(w,delay){clearTimeout(preT);if(!w||cacheHas(w.id)||bufPend.has(w.id))return;preT=setTimeout(()=>{getBuf(w).catch(()=>{})},delay||0)}
+
+async function play(w,key,target){
+  if(playKey===key||pendingKey===key){stop();return}
+  // 止まっている間につまみで選んだ位置は、同じ曲を再生するときだけ使う
+  const keepPos=(target==='now'&&!src&&cur&&cur.id===w.id)?seekPos:0;
+  stop();seekPos=keepPos;const my=++playReq;pendingKey=key;
+  const c=ctx();try{await c.resume()}catch(e){}
+  if(my!==playReq)return;
+  const pl=plan(w);let buf=cacheGet(w.id);
+  try{
+    if(!buf){$('led').classList.add('busy');setStatus('曲を作っています');$('playBtn').disabled=true;const bar=target==='now'?$('tlSvg'):document.getElementById('mini'+target.slice(3));buf=await getBuf(w,(i,n)=>{if(my!==playReq)return;setStatus('曲を作っています '+Math.round(i/n*100)+'%');if(bar)barsSVG(bar,pl,null,i/n)});if(my===playReq){$('playBtn').disabled=false;$('led').classList.remove('busy')}}
+  }catch(e){if(my!==playReq)return;pendingKey=null;$('playBtn').disabled=false;$('led').classList.remove('busy');setStatus('作れませんでした：'+e.message);return}
+  if(my!==playReq)return;pendingKey=null;
+  if(src){try{src.onended=null;src.stop()}catch(e){}src=null}
+  src=c.createBufferSource();src.buffer=buf;src.connect(c.destination);const me=src;src.onended=()=>{if(src===me)ended(target)};
+  const off=target==='now'&&seekPos>0&&seekPos<pl.dur-1?seekPos:0;
+  startAt=c.currentTime+.05;src.start(startAt,off);startAt-=off;playKey=key;drawTarget={pl,target};$('seek').disabled=false;markRows();
+  setPlayKey(true);if(target!=='now')$('playBtn').innerHTML=STOP+'停止';
+  for(const b of document.querySelectorAll('[data-play="'+key+'"]'))b.textContent='■ 停止';
+  setStatus('再生中');lastSec=-1;tick();
+  if(target==='now'){mediaMeta(w);posState();if(npMode.cont&&!npMode.rep){const q=queue(),i=q.findIndex(x=>x.id===w.id);if(i>=0&&i<q.length-1)prefetch(q[i+1],2500)}}
+}
+
+// ===== 再生画面 =====
+var npOpen=false,npFrom=null;
+var npMode={cont:true,rep:false};
+try{Object.assign(npMode,JSON.parse(localStorage.getItem('wdj_playmode')||'{}'))}catch(e){}
+function saveMode(){try{localStorage.setItem('wdj_playmode',JSON.stringify(npMode))}catch(e){}}
+// 並び順はアルバムと同じ（新しい散歩が上）
+// アルバムのどの並びから再生したか（月・検索・並べ替え）を覚え、前の曲・次の曲もその順に進む
+var qCtx=null;
+function queue(){
+  if(qCtx){const L=qCtx.ids.map(id=>store.list.find(x=>x.id===id)).filter(Boolean);if(!cur||L.some(x=>x.id===cur.id))return L}
+  return [...store.list].sort((a,b)=>b.startISO.localeCompare(a.startISO))}
+function qLabel(){return qCtx&&cur&&qCtx.ids.includes(cur.id)?qCtx.label:'アルバム'}
+function qIndex(){return cur?queue().findIndex(x=>x.id===cur.id):-1}
+const liveNow=()=>!!(src&&drawTarget&&drawTarget.target==='now');
+function npPlayIcon(){const b=$('npPlay');if(!b)return;const on=liveNow();b.innerHTML=on?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>':PLAY;b.setAttribute('aria-label',on?'停止':'再生')}
+function npTimes(p){if(!cur)return;const pl=plan(cur),sk=$('npSeek');sk.max=Math.floor(pl.dur);if(!seeking||document.activeElement!==sk)sk.value=Math.min(pl.dur,p);
+  sk.style.setProperty('--pc',(Math.min(1,(+sk.value)/Math.max(1,pl.dur))*100).toFixed(2)+'%');sk.disabled=$('seek').disabled;sk.setAttribute('aria-valuetext',fmtT(p)+'／'+fmtT(pl.dur));
+  $('npNow').textContent=fmtC(p);$('npLeft').textContent='-'+fmtC(Math.max(0,pl.dur-p))}
+function npInfo(){if(!cur||!npMode||!$('np'))return;const pl=plan(cur),q=queue(),i=q.findIndex(x=>x.id===cur.id);
+  $('np').dataset.light=LIGHT(cur.stats.hour);$('npTitle').textContent=cur.title||'無題の散歩';
+  $('npSub').textContent=pl.genre+'　'+pl.bpm+' BPM　'+fmtD(cur.distM);
+  $('npCtx').textContent=i>=0?qLabel()+'　'+(i+1)+'／'+q.length+'曲目':'いま作った曲（アルバムに未保存）';
+  $('npMore').hidden=i<0;$('npPrev').disabled=i<=0&&!liveNow();$('npNext').disabled=i<0||i>=q.length-1;
+  $('npCont').setAttribute('aria-pressed',npMode.cont);$('npRep').setAttribute('aria-pressed',npMode.rep);npPlayIcon()}
+function openNP(){if(!cur)return;if(!npOpen)npFrom=document.activeElement;npOpen=true;document.body.classList.add('npon');const np=$('np');np.classList.add('on');np.setAttribute('aria-hidden','false');
+  document.querySelector('.wrap').inert=true;document.querySelector('.tabbar').inert=true;$('mini').inert=true;npInfo();redraw();setTimeout(()=>$('npClose').focus({preventScroll:true}),40)}
+function closeNP(){if(!npOpen)return;npOpen=false;document.body.classList.remove('npon');const np=$('np');np.classList.remove('on');np.setAttribute('aria-hidden','true');
+  document.querySelector('.wrap').inert=false;document.querySelector('.tabbar').inert=false;$('mini').inert=false;updateMini();if(npFrom&&npFrom.isConnected)npFrom.focus({preventScroll:true})}
+// 曲が終わったとき：1曲くり返し → 同じ曲、続けて再生 → アルバムの次の曲
+function ended(target){
+  if(target!=='now'){stop();return}
+  const w=cur;stop();if(!w)return;
+  if(npMode.rep){play(w,'now:'+w.id,'now');return}
+  if(npMode.cont){const q=queue(),i=q.findIndex(x=>x.id===w.id);if(i>=0&&i<q.length-1){playFromAlbum(q[i+1]);npInfo();return}}
+  npInfo()}
+$('npClose').addEventListener('click',closeNP);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&npOpen&&!$('act').classList.contains('on'))closeNP()},true);
+$('npPlay').addEventListener('click',()=>{if(cur)play(cur,'now:'+cur.id,'now')});
+// 前の曲：3秒より後ろを聴いているときは曲の頭へ戻る
+$('npPrev').addEventListener('click',()=>{const q=queue(),i=qIndex();
+  if(liveNow()&&actx.currentTime-startAt>3){restartAt(0);return}
+  if(i>0){playFromAlbum(q[i-1]);npInfo()}else if(liveNow())restartAt(0)});
+$('npNext').addEventListener('click',()=>{const q=queue(),i=qIndex();if(i>=0&&i<q.length-1){playFromAlbum(q[i+1]);npInfo()}});
+$('npCont').addEventListener('click',()=>{npMode.cont=!npMode.cont;saveMode();npInfo();toast(npMode.cont?'曲が終わったら次の曲へ進みます':'曲が終わったら止まります')});
+$('npRep').addEventListener('click',()=>{npMode.rep=!npMode.rep;saveMode();npInfo();toast(npMode.rep?'同じ曲をくり返します':'くり返しをやめました')});
+$('npAlbum').addEventListener('click',()=>{closeNP();go('album',true)});
+$('npMore').addEventListener('click',()=>{if(cur&&qIndex()>=0)openAct(store.list.find(x=>x.id===cur.id)||cur)});
+
+// ===== iPhone の消音スイッチ：音楽の再生として扱ってもらう（Safari 17 以降）=====
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+// ===== ロック画面・コントロールセンター・イヤホンのボタン（Media Session）=====
+const artMemo=new Map();
+function artURL(w){if(artMemo.has(w.id))return Promise.resolve(artMemo.get(w.id));
+  return new Promise(res=>{const svg=jacketSVG(w).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"'),img=new Image();
+    img.onload=()=>{try{const cv=document.createElement('canvas');cv.width=cv.height=512;cv.getContext('2d').drawImage(img,0,0,512,512);const u=cv.toDataURL('image/png');artMemo.set(w.id,u);res(u)}catch(e){res(null)}};
+    img.onerror=()=>res(null);img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
+function mediaMeta(w){if(!('mediaSession' in navigator)||!w)return;const pl=plan(w),base={title:w.title||'無題の散歩',artist:'WALK DJ',album:pl.genre+'　'+pl.bpm+' BPM'};
+  try{navigator.mediaSession.metadata=new MediaMetadata(base)}catch(e){return}
+  artURL(w).then(u=>{if(u&&cur&&cur.id===w.id)try{navigator.mediaSession.metadata=new MediaMetadata(Object.assign({artwork:[{src:u,sizes:'512x512',type:'image/png'}]},base))}catch(e){}})}
+function posState(){if(!('mediaSession' in navigator))return;try{
+  navigator.mediaSession.playbackState=liveNow()?'playing':'paused';
+  if(liveNow()&&navigator.mediaSession.setPositionState){const d=drawTarget.pl.dur;navigator.mediaSession.setPositionState({duration:d,playbackRate:1,position:Math.min(d,Math.max(0,actx.currentTime-startAt))})}}catch(e){}}
+if('mediaSession' in navigator){const H=(a,f)=>{try{navigator.mediaSession.setActionHandler(a,f)}catch(e){}};
+  H('play',()=>{if(cur&&!liveNow())play(cur,'now:'+cur.id,'now')});
+  // 一時停止は、止めた位置を覚えておき、次の再生でそこから鳴らす
+  H('pause',()=>{if(liveNow()){seekPos=Math.max(0,actx.currentTime-startAt);stop(true);posState()}});
+  H('stop',()=>{if(liveNow())stop();posState()});
+  H('nexttrack',()=>{if(!$('npNext').disabled)$('npNext').click()});
+  H('previoustrack',()=>{if(!$('npPrev').disabled)$('npPrev').click()});
+  H('seekto',e=>{if(liveNow()&&e&&e.seekTime!=null){restartAt(e.seekTime);posState()}})}
+let lastSec=-1;
+function tick(){if(!src||!drawTarget)return;const p=actx.currentTime-startAt;const s=Math.floor(p*4);if(s!==lastSec){lastSec=s;redraw(p)}if(p<drawTarget.pl.dur)raf=requestAnimationFrame(tick)}
+function setStatus(s){$('status').textContent=s;const n=$('npStatus');if(n)n.textContent=/^(再生中|停止)$/.test(s)?'':s}
+// 再生位置のつまみ：動かしている間は時間だけ変え、離したら（再生中なら）その位置から鳴らし直す
+function restartAt(o){const buf=src&&src.buffer;if(!buf||!src)return;const old=src;old.onended=null;try{old.stop()}catch(e){}
+  const c=actx,tg=drawTarget?drawTarget.target:'now';src=c.createBufferSource();src.buffer=buf;src.connect(c.destination);const me=src;src.onended=()=>{if(src===me)ended(tg)};
+  const st=c.currentTime+.03;src.start(st,o);startAt=st-o;lastSec=-1}
+for(const id of ['seek','npSeek']){const el=$(id);
+  el.addEventListener('input',()=>{seeking=true;seekPos=+el.value;$('tNow').textContent=fmtC(seekPos);npTimes(seekPos)});
+  el.addEventListener('change',()=>{seeking=false;seekPos=+el.value;if(src&&drawTarget&&drawTarget.target==='now'){restartAt(seekPos);seekPos=0}else redraw()})}
+function markRows(){for(const r of document.querySelectorAll('.arow'))r.classList.toggle('on',!!(src&&cur&&r.dataset.id===cur.id&&drawTarget&&drawTarget.target==='now'))}
+function redraw(pos){
+  const live=drawTarget&&src&&drawTarget.target==='now';
+  const p=live?(seeking?seekPos:pos):(seekPos>0?seekPos:null);
+  if(cur){const pl=plan(cur),frac=p==null?null:Math.max(0,(p-.15)/(pl.n*4*pl.barSec));
+    routeSVG($('routeSvg'),cur,frac==null?null:Math.min(1,frac));barsSVG($('tlSvg'),pl,p);
+    $('tNow').textContent=fmtC(p||0);$('tAll').textContent=fmtC(pl.dur);const sk=$('seek');sk.max=Math.floor(pl.dur);if(!seeking)sk.value=Math.min(pl.dur,p||0);sk.setAttribute('aria-valuetext',fmtT(p||0)+'／'+fmtT(pl.dur));if(!src&&!cacheHas(cur.id))sk.disabled=true;
+    if(p!=null){const sec=pl.secs[Math.min(pl.n-1,Math.floor(p/(4*pl.barSec)))];$('lStep').textContent=sec?(sec.chorus?'サビ':PHASE[sec.type]):''}else $('lStep').textContent=''}
+  else{routeSVG($('routeSvg'),null);barsSVG($('tlSvg'),null)}
+  for(const k of ['A','B']){const s=document.getElementById('mini'+k);if(s&&cmp[k])barsSVG(s,plan(cmp[k]),drawTarget&&drawTarget.target==='cmp'+k&&src?pos:null)}
+  if(npOpen&&cur){const pl=plan(cur),frac=p==null?null:Math.min(1,Math.max(0,(p-.15)/(pl.n*4*pl.barSec)));routeSVG($('npArt'),cur,frac);npTimes(p||0)}
+}
+
+// ===== 今の散歩を本体に表示 =====
+function showNow(w){if(!cur||cur.id!==w.id)seekPos=0;
+  if(!cur||cur.id!==w.id)seekPos=0;cur=w;const pl=plan(w);
+  $('lcd').dataset.light=LIGHT(w.stats.hour);
+  $('lGenre').textContent=pl.genre;$('lGenre').style.fontSize=pl.genre.length>6?'clamp(18px,5.2vw,24px)':'';$('lBpm').textContent=pl.bpm+'BPM';$('lKey').textContent=pl.key+' '+pl.mood.ja;
+  $('nowLabel').hidden=false;$('nowTitle').textContent=w.title||'無題の散歩';
+  $('nowSub').textContent=((w.title||'').includes(fmtDate(w.startISO))?'':fmtDate(w.startISO)+'　')+fmtD(w.distM)+'　'+w.stats.min+'分';
+  $('playBtn').disabled=false;setPlayKey(false);setStatus('');npInfo();redraw();
+  if(!src)prefetch(w,1200);
+}
+function showResult(w){
+  const s=w.stats,pl=plan(w),t=tod(s.hour);
+  $('result').hidden=false;
+  $('resTitle').textContent='「'+pl.genre+'」の曲になりました';
+  $('resSub').textContent=fmtDate(w.startISO)+'の散歩';
+  const big=(v,u)=>`${esc(v)}<span>${esc(u)}</span>`;const km=w.distM>=1000;
+  $('resStats').innerHTML=[['距離',big(km?(w.distM/1000).toFixed(2):w.distM,km?'km':'m')],['散歩',big(s.min,'分')],['曲の長さ',esc(fmtC(pl.dur))]].map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('');
+  const TH=ENG.TH,ax=pl.style.axes,stoppy=ax.stopRate>=TH.stopRate||s.vary>=TH.vary;
+  const rows=[
+    ['時間帯',s.hour+'時',pl.mood.band+'、'+pl.season,'曲調',pl.mood.ja,pl.key],
+    ['歩く速さ',s.cadRaw+'歩/分',(w.estimated?'推定、':'')+pl.band,'テンポ',pl.bpm+' BPM',pl.feel],
+    ['進み方',ax.stopPct>=TH.stopPct?'よく休む':stoppy?'よく止まる':'あまり止まらない','10分に'+ax.stopRate+'回止まる','ジャンル',pl.genre,pl.parent+'の仲間'],
+    ['道の形',(ax.bend>=TH.bend?'くねくね':'まっすぐ')+'、'+pl.course.replace('のコース',''),'1kmに'+ax.bend+'回曲がる','選んだ楽器',pl.insts.map(x=>INST_JA[x]).join('、'),'',1],
+    ['坂',w.hasEle?s.hill+'%':'標高なし','','メロディの上下',w.hasEle&&s.hill>0?'坂に合わせて動く':'動かさない','']
+  ];
+  const why='選んだ理由：'+pl.style.reasons.join('、')+'。そこから「'+pl.parent+'」になり、歩く速さが'+pl.band+'で、'+pl.course+'なので「'+pl.genre+'」にした。';
+  const cell=(a,b,c,long)=>`<td><small>${a}</small><b${long?' class="long"':''}>${esc(b)}</b>${c?`<em>${esc(c)}</em>`:''}</td>`;
+  $('resMap').innerHTML=rows.map(([a,b,c,d,e,f,long])=>`<tr>${cell(a,b,c)}${cell(d,e,f,long)}</tr>`).join('')+`<tr class="why"><td colspan="2" style="padding-top:10px">${esc(why)}</td></tr>`;
+  $('resChips').innerHTML=[w.estimated?[1,'歩数は推定（歩幅'+w.stride+'cm）']:null,w.hasEle?null:[1,'標高データなし'],w.sample?[1,'サンプル（架空）']:null].filter(Boolean).map(x=>`<span class="tag${x[0]?' warn':''}">${esc(x[1])}</span>`).join('');
+  $('resFix').innerHTML=pl.report.map(x=>`<li>${esc(x)}</li>`).join('');
+  const ph=[];let prev=null;
+  pl.secs.forEach((x,i)=>{const sec=i*4*pl.barSec;if(prev&&prev.type===x.type&&prev.chorus===x.chorus){prev.m1=x.m1;prev.e=sec+4*pl.barSec;return}prev={type:x.type,chorus:x.chorus,m0:x.m0,m1:x.m1,s:sec,e:sec+4*pl.barSec};ph.push(prev)});
+  $('resPhases').innerHTML=ph.map(r=>`<tr><td>${PHASE[r.type]}${r.chorus?'（サビ）':''}</td><td class="n">${r.m0}〜${r.m1}分</td><td class="n">${fmtT(r.s)}〜${fmtT(r.e)}</td></tr>`).join('');
+  $('titleIn').value=w.title||'';$('saveBtn').disabled=false;$('saveBtn').textContent='保存';$('saveNote').textContent='';
+  $('entryTitle').textContent='別の散歩を読み込む';$('ctaLabel').textContent='別の散歩を読み込む';$('ctaHint').hidden=true;
+  closeSheet(true);go('new',true);showNow(w);reveal();updateMini();
+  scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})
+}
+// 読み込んだ直後だけ、歩いた道を出発点から順に点ける
+let revRaf=0;
+function reveal(){
+  cancelAnimationFrame(revRaf);if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const w=cur,t0=performance.now(),D=900;
+  const step=now=>{if(cur!==w||src){redraw();return}const f=Math.min(1,(now-t0)/D);routeSVG($('routeSvg'),w,null,f<1?1-Math.pow(1-f,2):null);if(f<1)revRaf=requestAnimationFrame(step)};
+  revRaf=requestAnimationFrame(step);
+}
+function newWalk(a,extra){return Object.assign({id:'w'+hash([a.startISO,a.distM,a.stats.cadRaw]).toString(36),title:''},a,extra)}
+// ファイルからでも貼り付けからでも、同じ手順で読み込む
+function loadGPXText(text,source){
+  $('err').hidden=true;
+  try{
+    if(!text||!text.trim())throw new Error('GPXの中身が空です');
+    const pts=parseGPX(text.trim());const a=analyze(pts,{steps:+$('steps').value||0,stride:+$('stride').value||70});
+    const w=newWalk(a,{source:String(source).slice(0,60)});w.title=fmtDate(w.startISO)+'の散歩';stop();showResult(w);return true;
+  }catch(er){$('err').textContent=er.message;$('err').hidden=false;shake(source==='貼り付け'?$('gpxText'):document.querySelector('label.slot'));return false}
+}
+$('gpx').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;loadGPXText(await f.text(),f.name);e.target.value=''});
+$('pasteBtn').addEventListener('click',()=>{loadGPXText($('gpxText').value,'貼り付け')});
+$('pasteClear').addEventListener('click',()=>{$('gpxText').value='';$('err').hidden=true;$('gpxText').focus()});
+$('samples').innerHTML=SAMPLES.map((s,i)=>{const m=s.name.match(/^(.*?)（(.*)）$/);return `<button type="button" data-s="${i}">${esc(m?m[1]:s.name)}<span>${esc(m?m[2].replace('・','　'):'')}</span></button>`}).join('');
+$('samples').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const S=SAMPLES[+b.dataset.s];const a=analyze(synthWalk(S),{stride:70});const w=newWalk(a,{sample:true,title:S.name});stop();showResult(w)});
+document.querySelector('.src').addEventListener('click',e=>{const b=e.target.closest('button[data-src]');if(!b)return;for(const x of document.querySelectorAll('.src button'))x.setAttribute('aria-selected',x===b);for(const p of document.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==b.dataset.src;$('err').hidden=true});
+$('playBtn').addEventListener('click',()=>{if(playKey&&drawTarget&&drawTarget.target!=='now'){stop();return}if(cur)play(cur,'now:'+cur.id,'now')});
+setPlayKey(false);
+
+// ===== 5. 保存（アカウントの db、使えなければこの端末のブラウザ） =====
+const store={mode:'none',db:null,uid:null,list:[],
+  async init(){
+    try{if(typeof claude!=='undefined'&&claude.use){const db=await claude.use('db'),u=await claude.use('user');const uid=u?await u.id():null;if(db&&uid){this.db=db;this.uid=uid;this.mode='db'}}}catch(e){}
+    if(this.mode!=='db'){try{localStorage.setItem('wdj_t','1');localStorage.removeItem('wdj_t');this.mode='local'}catch(e){this.mode='none'}}
+    await this.load();
+  },
+  col(){return this.db.collection('data/users/'+this.uid)},
+  async load(){
+    try{
+      if(this.mode==='db'){const q=await this.col().get();this.list=q.docs.filter(d=>d.exists&&d.id.startsWith('w')).map(d=>JSON.parse(JSON.stringify(d.data())))}
+      else if(this.mode==='local'){this.list=JSON.parse(localStorage.getItem('wdj_walks')||'[]')}
+    }catch(e){this.list=[]}
+    renderAlbum();
+  },
+  async save(w){
+    const i=this.list.findIndex(x=>x.id===w.id);if(i>=0)this.list[i]=w;else this.list.push(w);
+    if(this.mode==='db')await this.col().doc(w.id).set(w);
+    else if(this.mode==='local')localStorage.setItem('wdj_walks',JSON.stringify(this.list));
+    else throw new Error('保存先が使えません');
+    renderAlbum();
+  },
+  async del(id){
+    this.list=this.list.filter(x=>x.id!==id);
+    if(this.mode==='db')await this.col().doc(id).delete();else if(this.mode==='local')localStorage.setItem('wdj_walks',JSON.stringify(this.list));
+    for(const k of ['A','B'])if(cmp[k]&&cmp[k].id===id)cmp[k]=null;
+    renderAlbum();renderCmp();
+  }
+};
+// 結果を短く知らせる（ボタン付きのときは長めに出す）
+let toastT=0;
+function toast(msg,btn,fn){
+  clearTimeout(toastT);$('toastMsg').textContent=msg;const b=$('toastBtn');
+  if(btn){b.hidden=false;b.textContent=btn;b.onclick=()=>{hideToast();fn()}}else{b.hidden=true;b.onclick=null}
+  $('toast').classList.toggle('act',!!btn);$('toast').classList.add('on');toastT=setTimeout(hideToast,btn?6000:2600);
+}
+function hideToast(){clearTimeout(toastT);$('toast').classList.remove('on')}
+function shake(el){if(!el)return;el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');el.addEventListener('animationend',()=>el.classList.remove('shake'),{once:true})}
+$('saveBtn').addEventListener('click',async()=>{
+  if(!cur)return;cur.title=$('titleIn').value.trim()||cur.title||'無題の散歩';$('nowTitle').textContent=cur.title;updateMini();
+  $('saveBtn').disabled=true;
+  try{await store.save(JSON.parse(JSON.stringify(cur)));$('saveBtn').textContent='保存済み';toast('アルバムに保存しました');$('saveNote').textContent=store.mode==='db'?'このアカウントのアルバムに保存しました。':'この端末のブラウザに保存しました（他の端末からは見えません）。'}
+  catch(e){$('saveBtn').disabled=false;$('saveNote').textContent='保存できませんでした：'+(e.message||e.code||'不明なエラー')}
+});
+function sameRoute(a,b){return hav({lat:a.start[0],lon:a.start[1]},{lat:b.start[0],lon:b.start[1]})<200&&Math.abs(a.distM-b.distM)/Math.max(a.distM,b.distM)<.2&&a.shape===b.shape}
+const monthKey=w=>{const d=new Date(w.startISO);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const monthJa=k=>{const [y,m]=k.split('-');return y+'年'+(+m)+'月'};
+const fmtMin=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+'時間'+(m%60?m%60+'分':''):m+'分'};
+const sumD=ws=>ws.reduce((a,w)=>a+w.distM,0),sumM=ws=>ws.reduce((a,w)=>a+w.stats.min,0);
+const jkMemo=new Map();
+function jacket(w){const k=w.id+hash(w.route);if(!jkMemo.has(k))jkMemo.set(k,jacketSVG(w));return jkMemo.get(k)}
+// 月のジャケット：その月の道の絵を4つまで並べる
+function monthCover(ws){const n=ws.length>=4?4:1;return `<div class="mcover${n===1?' one':''}" aria-hidden="true">${[...ws].sort(SORTS.old).slice(0,n).map(jacket).join('')}</div>`}
+// 検索：ひらがな・カタカナ、全角・半角、大文字・小文字を区別しない。空白で区切ると全部に合う曲だけ
+const norm=t=>String(t).normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+function hayOf(w){const pl=plan(w),d=new Date(w.startISO);
+  return norm([w.title||'無題の散歩',pl.genre,pl.mood.ja,pl.mood.band,pl.season,...[...pl.insts].map(k=>ENG.INST_JA[k]||''),monthJa(monthKey(w)),(d.getMonth()+1)+'月'+d.getDate()+'日'].join('\n'))}
+const SORTS={new:(a,b)=>b.startISO.localeCompare(a.startISO),old:(a,b)=>a.startISO.localeCompare(b.startISO),dist:(a,b)=>b.distM-a.distM||SORTS.new(a,b),bpm:(a,b)=>plan(b).bpm-plan(a).bpm||SORTS.new(a,b),title:(a,b)=>(a.title||'無題の散歩').localeCompare(b.title||'無題の散歩','ja',{numeric:true})||SORTS.new(a,b)};
+var albSort='new',albQ='',curMonth=null,albShown=[],albLabel='アルバム';
+try{const v=localStorage.getItem('wdj_sort');if(SORTS[v])albSort=v}catch(e){}
+function rowHTML(w,same){
+  const pl=plan(w),t=esc(w.title||'無題の散歩');
+  return `<div class="arow" data-id="${esc(w.id)}"><button type="button" class="th" data-go="${esc(w.id)}" aria-label="${t}を再生">${jacket(w)}<i>${STOP}</i></button><button type="button" class="tx" data-go="${esc(w.id)}"><b>${t}</b><span>${esc(pl.genre)}　${pl.bpm} BPM　${fmtC(pl.dur)}</span><span>${[(w.title||'').includes(fmtDate(w.startISO))?'':fmtDate(w.startISO).split(' ')[0],fmtD(w.distM),same?'同じ道'+(same+1)+'曲':w.stats.min+'分'].filter(Boolean).join('　')}</span></button><button type="button" class="more" data-more="${esc(w.id)}" aria-label="${t}の操作"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg></button></div>`}
+function rowsHTML(ws){return '<div class="alist">'+ws.map(w=>rowHTML(w,store.list.filter(x=>x!==w&&sameRoute(x,w)).length)).join('')+'</div>'}
+function genreCount(ws){const m=new Map();for(const w of ws){const g=plan(w).genre;m.set(g,(m.get(g)||0)+1)}return [...m].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ja'))}
+function renderAlbum(){
+  $('storeNote').textContent=store.mode==='db'?'このアカウントに保存されます。':store.mode==='local'?'この端末のブラウザに保存されます（他の端末からは見えません）。':'このページでは保存が使えません。';
+  const L=[...store.list],home=!curMonth;
+  $('albumH').hidden=$('storeNote').hidden=!home;$('albumTools').hidden=!home||L.length<2;$('albCount').hidden=true;
+  document.querySelector('#tab-album .about').hidden=!home;
+  if(!home){if(renderMonth())return;curMonth=null;if(monthFromHash())history.replaceState(null,'','#album');return renderAlbum()}
+  if(!L.length){albShown=[];$('albumList').innerHTML='<div class="empty"><h3>まだ曲がありません</h3><p>散歩を読み込んで「保存」を押すと、ここに並びます。</p><button type="button" class="key" data-goload="1">散歩を読み込む</button></div>';return}
+  const q=L.length<2?[]:norm(albQ).split(/\s+/).filter(Boolean),hit=(q.length?L.filter(w=>{const h=hayOf(w);return q.every(x=>h.includes(x))}):L).sort(SORTS[albSort]);
+  albShown=hit;const srt=$('albSort').selectedOptions[0].textContent;
+  albLabel=q.length?'検索した曲':albSort==='new'?'アルバム':srt;
+  $('albQx').hidden=!albQ;
+  if(q.length){$('albCount').hidden=false;$('albCount').textContent=hit.length?hit.length+'曲見つかりました':'「'+albQ.trim()+'」に合う曲はありません'}
+  if(q.length&&!hit.length){
+    $('albumList').innerHTML=`<div class="empty"><h3 style="margin-bottom:14px">アルバムにあるジャンル</h3><div class="gchips">${genreCount(L).slice(0,6).map(([g])=>`<button type="button" data-q="${esc(g)}">${esc(g)}</button>`).join('')}</div><button type="button" class="key" data-qclear="1">検索をやめる</button></div>`;return}
+  if(q.length||!(albSort==='new'||albSort==='old')){$('albumList').innerHTML=rowsHTML(hit);markRows();return}
+  const groups=new Map();for(const w of hit){const k=monthKey(w);groups.has(k)?groups.get(k).push(w):groups.set(k,[w])}
+  $('albumList').innerHTML=[...groups].map(([k,ws])=>`<button type="button" class="mhead" data-month="${k}">${monthCover(ws)}<span style="color:inherit"><b>${monthJa(k)}</b><span>${ws.length}曲　${fmtD(sumD(ws))}　${fmtMin(sumM(ws))}</span></span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>`+rowsHTML(ws)).join('');
+  markRows();
+}
+// 月ごとのアルバム：月の始めから順に並べ、続けて聴く
+function renderMonth(){
+  const ws=store.list.filter(w=>monthKey(w)===curMonth).sort(SORTS.old);if(!ws.length)return false;
+  albShown=ws;albLabel=monthJa(curMonth);
+  const [y,m]=curMonth.split('-').map(Number),pk=m===1?(y-1)+'-12':y+'-'+String(m-1).padStart(2,'0'),pv=store.list.filter(w=>monthKey(w)===pk);
+  const diff=(d,f)=>!pv.length?'':`<em>前の月より${d===0?'変わらず':'<br>'+(d>0?'＋':'−')+f(Math.abs(d))}</em>`;
+  const g=genreCount(ws),mx=g[0][1],top=g.slice(0,5),rest=g.slice(5).reduce((a,x)=>a+x[1],0);
+  $('albumList').innerHTML=`<button type="button" class="mback" data-mback="1"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>アルバム</button>
+  <div class="mtop">${monthCover(ws)}<div><h2 id="monthH" tabindex="-1">${albLabel}</h2><button type="button" class="mplay" data-mplay="1">${PLAY}この月を聴く</button></div></div>
+  <div class="stats"><div><small>曲</small><b>${ws.length}<span>曲</span></b>${diff(ws.length-pv.length,x=>x+'曲')}</div><div><small>歩いた距離</small><b>${(sumD(ws)/1000).toFixed(1)}<span>km</span></b>${diff(Math.round((sumD(ws)-sumD(pv))/100)*100,x=>(x/1000).toFixed(1)+'km')}</div><div><small>歩いた時間</small><b>${(t=>t>=60?Math.floor(t/60)+'<span>時間</span>'+(t%60?t%60+'<span>分</span>':''):t+'<span>分</span>')(Math.round(sumM(ws)))}</b>${diff(Math.round(sumM(ws)-sumM(pv)),fmtMin)}</div></div>
+  <h3 class="msec">多かったジャンル</h3><ul class="gbars">${top.map(([n,c])=>`<li><span>${esc(n)}</span><i style="width:${(c/mx*100).toFixed(1)}%"></i><em>${c}曲</em></li>`).join('')}${rest?`<li><span>ほかのジャンル</span><i style="visibility:hidden"></i><em>${rest}曲</em></li>`:''}</ul>
+  <h3 class="msec">この月の曲</h3>${rowsHTML(ws)}`;
+  markRows();return true}
+function setCtx(){qCtx={ids:albShown.map(w=>w.id),label:albLabel}}
+let albScroll=0,monthPushed=false,albT=0;
+function monthFromHash(){const m=/^#album\/(\d{4}-\d{2})$/.exec(location.hash);return m?m[1]:null}
+// 住所（#album/2026-12）に合わせて、月の画面とアルバムの一覧を入れかえる
+function applyMonth(){const k=monthFromHash(),from=curMonth;if(k===from)return;if(!from)albScroll=scrollY;curMonth=k;if(!k)monthPushed=false;renderAlbum();
+  if(curTab!=='album')return;
+  if(curMonth){scrollTo(0,0);const h=$('monthH');if(h)h.focus({preventScroll:true})}
+  else if(from){scrollTo(0,albScroll);const b=document.querySelector('[data-month="'+from+'"]');if(b)b.focus({preventScroll:true})}}
+function runSearch(){clearTimeout(albT);albQ=$('albQ').value;renderAlbum()}
+$('albSort').value=albSort;
+$('albQ').addEventListener('input',()=>{$('albQx').hidden=!$('albQ').value;clearTimeout(albT);albT=setTimeout(runSearch,120)});
+$('albQ').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){runSearch();$('albQ').blur()}});
+$('albQx').addEventListener('click',()=>{$('albQ').value='';runSearch();$('albQ').focus()});
+$('albSort').addEventListener('change',()=>{albSort=$('albSort').value;try{localStorage.setItem('wdj_sort',albSort)}catch(e){}renderAlbum()});
+let actW=null,actFrom=null;
+function openAct(w){actW=w;actFrom=document.activeElement;const pl=plan(w);$('actTh').innerHTML=jacketSVG(w);$('actTitle').textContent=w.title||'無題の散歩';$('actSub').textContent=pl.genre+'　'+pl.bpm+' BPM　'+fmtDate(w.startISO);
+  for(const k of ['A','B'])document.querySelector('#act [data-a="'+k+'"]').lastChild.textContent=cmp[k]&&cmp[k].id===w.id?'聴き比べの '+k+' に選んでいます':'聴き比べの '+k+' にする';
+  document.querySelector('#act [data-a="play"]').lastChild.textContent=src&&cur&&cur.id===w.id&&drawTarget&&drawTarget.target==='now'?'停止する':'再生する';
+  $('act').classList.add('on');$('actScrim').classList.add('on');$('act').setAttribute('aria-hidden','false');document.querySelector('.wrap').inert=true;document.querySelector('.tabbar').inert=true;$('mini').inert=true;$('np').inert=true;setTimeout(()=>$('actTitle').focus({preventScroll:true}),30)}
+function closeAct(){if(!$('act').classList.contains('on'))return;$('act').classList.remove('on');$('actScrim').classList.remove('on');$('act').setAttribute('aria-hidden','true');$('np').inert=false;if(!npOpen){document.querySelector('.wrap').inert=false;document.querySelector('.tabbar').inert=false;$('mini').inert=false}if(actFrom&&actFrom.isConnected)actFrom.focus({preventScroll:true})}
+$('actNo').addEventListener('click',closeAct);$('actScrim').addEventListener('click',closeAct);addEventListener('keydown',e=>{if(e.key==='Escape')closeAct()});
+function playFromAlbum(w){if(!cur||cur.id!==w.id)showNow(w);play(w,'now:'+w.id,'now')}
+$('act').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!actW)return;const w=actW,a=b.dataset.a;closeAct();
+  if(a==='play'){if(!npOpen)setCtx();const live=src&&cur&&cur.id===w.id&&drawTarget&&drawTarget.target==='now';playFromAlbum(w);if(!live&&!npOpen)openNP()}
+  else if(a==='A'||a==='B'){cmp[a]=w;renderCmp();toast('聴き比べの '+a+' にしました')}
+  else if(a==='del'){const id=w.id,copy=JSON.parse(JSON.stringify(w)),name=w.title||'無題の散歩';if(cur&&cur.id===id){if(src)stop();if(npOpen)closeNP()}store.del(id).then(()=>toast('「'+name+'」を削除しました','元に戻す',()=>store.save(copy).then(()=>toast('元に戻しました')).catch(er=>toast('元に戻せませんでした：'+(er.message||er.code||'不明なエラー'))))).catch(er=>toast('削除できませんでした：'+(er.message||er.code||'不明なエラー')))}});
+$('albumList').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.goload){go('new',true);openSheet();return}
+  if(b.dataset.month){monthPushed=true;location.hash='album/'+b.dataset.month;return}
+  if(b.dataset.mback){if(monthPushed)history.back();else location.hash='album';return}
+  if(b.dataset.q){$('albQ').value=b.dataset.q;runSearch();return}
+  if(b.dataset.qclear){$('albQ').value='';runSearch();return}
+  if(b.dataset.mplay){setCtx();const w=albShown[0];if(!(liveNow()&&cur.id===w.id))playFromAlbum(w);npInfo();openNP();return}
+  const id=b.dataset.go||b.dataset.more,w=store.list.find(x=>x.id===id);if(!w)return;
+  if(b.dataset.more)openAct(w);else{setCtx();if(!(src&&cur&&cur.id===w.id&&drawTarget&&drawTarget.target==='now'))playFromAlbum(w);openNP()}
+});
+$('dlgNo').addEventListener('click',()=>$('dlg').classList.remove('on'));
+const cmp={A:null,B:null};
+function renderCmp(){
+  if(!cmp.A&&!cmp.B){$('cmpSlots').innerHTML='<div class="empty" style="grid-column:1/-1"><h3>比べる曲を選んでください</h3><p>アルバムで曲の「…」を押し、A と B を選びます。</p><button type="button" class="key" data-goalbum="1">アルバムを開く</button></div>';$('cmpTableWrap').innerHTML='';$('cmpTableWrap').hidden=true;redraw();return}
+  $('cmpSlots').innerHTML=['A','B'].map(k=>{const w=cmp[k];if(!w)return `<div class="slotc"><b>${k}</b><p class="muted" style="margin:6px 0 0">まだ選ばれていません</p></div>`;
+    const c=LCDC[LIGHT(w.stats.hour)];
+    return `<div class="slotc"><b>${k}：${esc(w.title||'無題の散歩')}</b><div class="muted">${fmtDate(w.startISO)}　${fmtD(w.distM)}</div><div class="cmini"><svg id="mini${k}" style="background:${c[0]};color:${c[1]}"></svg></div><button type="button" class="key" data-play="cmp${k}:${esc(w.id)}" data-label="▶ ${k}を再生" data-k="${k}">▶ ${k}を再生</button></div>`}).join('');
+  const A=cmp.A,B=cmp.B;
+  if(A&&B){
+    const pa=plan(A),pb=plan(B);
+    const rows=[['散歩の時間',A.stats.min+'分',B.stats.min+'分'],['距離',fmtD(A.distM),fmtD(B.distM)],['歩く速さ',A.stats.cadRaw+'歩/分',B.stats.cadRaw+'歩/分'],['ペースのむら',A.stats.vary+'%',B.stats.vary+'%'],['立ち止まり',A.stats.stops+'回',B.stats.stops+'回'],['時間帯',A.stats.hour+'時',B.stats.hour+'時'],['坂の多さ',A.stats.hill+'%',B.stats.hill+'%'],['コース',SHAPE[A.shape],SHAPE[B.shape]],['ジャンル',pa.genre,pb.genre],['曲調',pa.mood.ja,pb.mood.ja],['テンポ',pa.bpm+' BPM',pb.bpm+' BPM'],['調',pa.key,pb.key],['曲の長さ',fmtT(pa.dur),fmtT(pb.dur)],['楽器',pa.insts.map(x=>INST_JA[x]).join('、'),pb.insts.map(x=>INST_JA[x]).join('、')]];
+    $('cmpTableWrap').hidden=false;
+    $('cmpTableWrap').innerHTML=(sameRoute(A,B)?'<p class="same" style="padding:12px 0 0;margin:0">同じ道の散歩です</p>':'')+'<table class="ph"><thead><tr><th></th><th class="n">A</th><th class="n">B</th></tr></thead><tbody>'+rows.map(r=>`<tr><td>${r[0]}</td><td class="n">${esc(r[1])}</td><td class="n">${esc(r[2])}</td></tr>`).join('')+'</tbody></table>';
+  }else{$('cmpTableWrap').innerHTML='';$('cmpTableWrap').hidden=true}
+  redraw();
+}
+$('cmpSlots').addEventListener('click',e=>{if(e.target.closest('[data-goalbum]')){go('album',true);return}const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;play(cmp[k],b.dataset.play,'cmp'+k)});
+
+// ===== 画面の切り替え =====
+// 画面の切り替え（下のタブバー）。#album・#compare で戻る操作にも対応
+const HASH={new:'make',album:'album',cmp:'compare'},scrollMem={};let curTab='new';
+function tabFromHash(){const h=location.hash.slice(1);return h==='album'||h.startsWith('album/')?'album':h==='compare'?'cmp':'new'}
+function go(tab,push){
+  if(tab===curTab){if(push&&tabFromHash()!==tab)history.replaceState(null,'','#'+HASH[tab]);else if(push&&tab==='album'&&monthFromHash())location.hash='album';return}
+  scrollMem[curTab]=scrollY;curTab=tab;$('player').hidden=tab!=='new';
+  for(const x of document.querySelectorAll('.tabbar button'))x.setAttribute('aria-selected',x.dataset.tab===tab);
+  for(const id of ['new','album','cmp']){const s=$('tab-'+id);s.hidden=id!==tab;if(id===tab){s.classList.remove('enter');void s.offsetWidth;s.classList.add('enter')}}
+  if(push&&tabFromHash()!==tab)location.hash=HASH[tab];
+  scrollTo(0,scrollMem[tab]||0);updateMini();redraw();
+}
+document.querySelector('.tabbar').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b)go(b.dataset.tab,true)});
+addEventListener('hashchange',()=>{go(tabFromHash(),false);applyMonth()});
+// ミニプレーヤー：作る画面の外で、今の曲を操作する
+function updateMini(){const on=!!cur&&curTab!=='new';$('mini').hidden=!on;document.body.classList.toggle('hasmini',on);if(!cur)return;
+  $('mini').dataset.light=LIGHT(cur.stats.hour);$('miniTitle').textContent=cur.title||'無題の散歩';const pl=plan(cur);$('miniSub').textContent=pl.genre+'　'+pl.bpm+'BPM'}
+$('miniPlay').addEventListener('click',()=>$('playBtn').click());
+$('miniGo').addEventListener('click',()=>openNP());
+// 読み込みのシート（下から出す）
+let sheetFrom=null;
+function openSheet(){sheetFrom=document.activeElement;$('sheet').classList.add('on');$('scrim').classList.add('on');$('sheet').setAttribute('aria-hidden','false');document.querySelector('.wrap').inert=true;document.querySelector('.tabbar').inert=true;setTimeout(()=>$('entryTitle').focus({preventScroll:true}),30)}
+function closeSheet(silent){if(!$('sheet').classList.contains('on'))return;$('sheet').classList.remove('on');$('scrim').classList.remove('on');$('sheet').setAttribute('aria-hidden','true');document.querySelector('.wrap').inert=false;document.querySelector('.tabbar').inert=false;if(!silent&&sheetFrom&&sheetFrom.focus)sheetFrom.focus({preventScroll:true})}
+$('openSheet').addEventListener('click',openSheet);$('closeSheet').addEventListener('click',()=>closeSheet());$('scrim').addEventListener('click',()=>closeSheet());
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+const ro=new ResizeObserver(()=>redraw());ro.observe($('lcd'));
+curMonth=monthFromHash();renderCmp();store.init();redraw();go(tabFromHash(),false);updateMini();
+window.WD={loadGPXText,parseGPX,analyze,plan,render,synthWalk,SAMPLES,store,showResult,newWalk,ENG};
+}
+</script>
+</body>
+</html>
