@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <title>WALK DJ</title>
+<meta name="claude:search" content="散歩の記録（GPX）を1曲の音楽に変えるアプリ。GPX を読み込むと、時間帯や速さ、道の形に合わせた曲ができ、音楽プレーヤーのように聴ける。作った曲は月ごとのアルバムに残り、検索や聴き比べができる。灰色の携帯機材と液晶の見た目。">
 <style>
 /* VOICE: 散歩に持って出る小さな音楽機材。手にとれる道具の口調
    IDEA: 歩いた道が液晶のドットで光り、再生すると点がその道をたどる
@@ -578,7 +579,7 @@ const PHASE={intro:'歩きはじめ',outro:'おわり',break:'立ち止まり',f
 const SHAPE={loop:'周回',outback:'往復',oneway:'片道'};
 const compCache=new Map();
 function plan(w){const k=w.id+':'+hash([w.stats,w.startISO,w.shape]);let p=compCache.get(k);if(!p){p=ENG.compose(w);compCache.set(k,p)}return p}
-let actx=null;function ctx(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)();window.__wdjCtx=actx}return actx}
+const RATE=48000;
 const render=(pl,rate,onProg)=>ENG.render(pl,rate,onProg);
 
 // ===== 表示の部品 =====
@@ -647,49 +648,74 @@ function jacketSVG(w){
 const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>',STOP='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z" fill="currentColor"/></svg>';
 
 // ===== 再生 =====
-let cur=null;let src=null,startAt=0,raf=0,playKey=null,drawTarget=null;
+// 音は <audio> 要素1つだけで鳴らす。Web Audio は iPhone で画面を閉じると止まるため、曲を作るときだけに使う。
+// 曲の変わり目と曲を作っている間も、この要素を止めない（iPhone は一度止まると、裏側では次の曲を鳴らし始められない）。
+//   ・loop にして「終わった」状態を作らず、曲の終わりは再生位置を見て自分で気づく
+//   ・次の曲がまだ無いときは、無音をつないで待つ
+let cur=null;let src=null,raf=0,playKey=null,drawTarget=null;
 function setPlayKey(on){$('playBtn').innerHTML=(on?STOP:PLAY)+(on?'停止':'再生');$('led').classList.toggle('on',on);const mp=$('miniPlay');if(mp){mp.innerHTML=on?STOP:PLAY;mp.setAttribute('aria-label',on?'停止':'再生')}npInfo();if(typeof posState==='function')posState()}
 let seekPos=0,seeking=false;
 // 曲を作っている間に別の再生を頼まれたら、古い頼みは鳴らさない（重なり防止）
 let playReq=0,pendingKey=null;
-function stop(keepPos){if(!keepPos)seekPos=0;playReq++;pendingKey=null;$('playBtn').disabled=false;$('led').classList.remove('busy');if(src){try{src.onended=null;src.stop()}catch(e){}src=null}cancelAnimationFrame(raf);playKey=null;setPlayKey(false);for(const b of document.querySelectorAll('[data-play]'))b.textContent=b.dataset.label;markRows();if(cur)setStatus(cur?'停止':'');redraw()}
+// halt：画面の状態だけを戻す（音の要素は止めない）　stop：音も止める
+function halt(keepPos){if(!keepPos)seekPos=0;playReq++;pendingKey=null;$('playBtn').disabled=false;$('led').classList.remove('busy');src=null;cancelAnimationFrame(raf);playKey=null;setPlayKey(false);for(const b of document.querySelectorAll('[data-play]'))b.textContent=b.dataset.label;markRows();if(cur)setStatus('停止');redraw()}
+function stop(keepPos){src=null;pendingKey=null;aud.pause();halt(keepPos)}
+// ===== 音を鳴らす要素 =====
+const aud=document.createElement('audio');aud.id='wdjAudio';aud.loop=true;aud.preload='auto';aud.setAttribute('playsinline','');aud.hidden=true;document.body.appendChild(aud);
+const TAIL=1.2; // 曲の後ろに足す無音（秒）。この間に次の曲へ切り替える
+function wavURL(L,R,rate,tail){const n=L.length,N=n+Math.round(rate*tail),b=new ArrayBuffer(44+N*4),v=new DataView(b),t=(o,x)=>{for(let i=0;i<4;i++)v.setUint8(o+i,x.charCodeAt(i))};
+  t(0,'RIFF');v.setUint32(4,36+N*4,true);t(8,'WAVE');t(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,rate,true);v.setUint32(28,rate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);t(36,'data');v.setUint32(40,N*4,true);
+  const o=new Int16Array(b,44),q=x=>Math.round(Math.max(-1,Math.min(1,x))*32767);for(let i=0;i<n;i++){o[i*2]=q(L[i]);o[i*2+1]=q(R[i])}
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+let audURL='',holdURL='',lastPos=0;
+function setSrc(u){if(audURL!==u){audURL=u;aud.src=u}}
+function seekTo(o){lastPos=o;if(aud.readyState>0){try{aud.currentTime=o}catch(e){}}else if(o>0){const u=audURL;aud.addEventListener('loadedmetadata',()=>{if(audURL===u)aud.currentTime=o},{once:true})}}
+function startAud(){const p=aud.play();if(p)p.catch(e=>{if(e.name==='NotAllowedError'){stop(true);setStatus('もう一度、再生を押してください')}})}
+// 曲を作っている間は、無音を鳴らして待つ
+function hold(){if(!holdURL){const z=new Float32Array(RATE);holdURL=wavURL(z,z,RATE,0)}setSrc(holdURL);startAud()}
+const posNow=()=>src?aud.currentTime:0;
+// 曲の終わりに気づく（画面が消えている間も timeupdate は届く）。頭へ戻ってしまった場合も終わりとみなす
+function watchEnd(){if(!src||aud.paused||aud.seeking)return;const p=aud.currentTime,d=src.dur;if(p>=d-.02||(lastPos>d-4&&p<lastPos-2)){lastPos=0;ended(drawTarget.target);return}lastPos=p}
+aud.addEventListener('timeupdate',watchEnd);
+// 電話やほかのアプリの音で外から止められたとき：止まった位置を覚えて、画面も停止にそろえる
+aud.addEventListener('pause',()=>{if(!aud.paused)return;if(src){const now=liveNow();seekPos=now?posNow():0;stop(now)}else if(pendingKey)stop()});
+aud.addEventListener('error',()=>{if(!audURL||(!src&&!pendingKey))return;audURL='';stop();setStatus('音を鳴らせませんでした。もう一度、再生を押してください')});
 // ===== 作った曲の置き場 =====
-// 同じ散歩は作る画面・聴き比べで共有する。新しく使った3曲だけ残し、古い物は捨てる（iPhone のメモリ対策）
-const CACHE_MAX=3,bufCache=new Map(),bufPend=new Map();
+// 同じ散歩は作る画面・聴き比べで共有する。新しく使った4曲だけ残し、古い物は捨てる（iPhone のメモリ対策）
+const CACHE_MAX=4,bufCache=new Map(),bufPend=new Map();
 const cacheHas=id=>bufCache.has(id);
 function cacheGet(id){const b=bufCache.get(id);if(b){bufCache.delete(id);bufCache.set(id,b)}return b}
 function cachePut(id,b){bufCache.delete(id);bufCache.set(id,b);
-  for(const k of [...bufCache.keys()]){if(bufCache.size<=CACHE_MAX)break;if(src&&src.buffer===bufCache.get(k))continue;bufCache.delete(k)}}
+  for(const k of [...bufCache.keys()]){if(bufCache.size<=CACHE_MAX)break;const u=bufCache.get(k).url;if(u===audURL)continue;bufCache.delete(k);URL.revokeObjectURL(u)}}
 // 曲を作る（同じ散歩を作っている途中なら、それを待つ）
 function getBuf(w,onProg){const id=w.id,b=cacheGet(id);if(b)return Promise.resolve(b);
   let pd=bufPend.get(id);
-  if(!pd){pd={ls:new Set()};bufPend.set(id,pd);const c=ctx();
-    pd.p=render(plan(w),c.sampleRate,(i,n)=>{for(const f of pd.ls)f(i,n)}).then(m=>{const buf=c.createBuffer(2,m.L.length,m.rate);buf.copyToChannel(m.L,0);buf.copyToChannel(m.R,1);cachePut(id,buf);return buf}).finally(()=>bufPend.delete(id))}
+  if(!pd){pd={ls:new Set()};bufPend.set(id,pd);
+    pd.p=render(plan(w),RATE,(i,n)=>{for(const f of pd.ls)f(i,n)}).then(m=>{const buf={url:wavURL(m.L,m.R,m.rate,TAIL),dur:m.duration};cachePut(id,buf);return buf}).finally(()=>bufPend.delete(id))}
   if(onProg)pd.ls.add(onProg);return pd.p}
 // 先に作っておく（失敗しても何もしない。押したときにもう一度作る）
 let preT=0;
 function prefetch(w,delay){clearTimeout(preT);if(!w||cacheHas(w.id)||bufPend.has(w.id))return;preT=setTimeout(()=>{getBuf(w).catch(()=>{})},delay||0)}
+// 続けて再生のとき、次の2曲を順に作っておく（画面を閉じている間に、曲作りが遅れても途切れにくくする）
+function prefetchNext(w){if(!npMode.cont||npMode.rep)return;clearTimeout(preT);const q=queue(),i=q.findIndex(x=>x.id===w.id),L=i<0?[]:q.slice(i+1,i+3),my=playReq;
+  if(L.length)preT=setTimeout(async()=>{for(const x of L){if(my!==playReq)return;try{await getBuf(x)}catch(e){}}},2500)}
 
 async function play(w,key,target){
   if(playKey===key||pendingKey===key){stop();return}
   // 止まっている間につまみで選んだ位置は、同じ曲を再生するときだけ使う
   const keepPos=(target==='now'&&!src&&cur&&cur.id===w.id)?seekPos:0;
-  stop();seekPos=keepPos;const my=++playReq;pendingKey=key;
-  const c=ctx();try{await c.resume()}catch(e){}
-  if(my!==playReq)return;
+  halt();seekPos=keepPos;const my=++playReq;pendingKey=key;
   const pl=plan(w);let buf=cacheGet(w.id);
   try{
-    if(!buf){$('led').classList.add('busy');setStatus('曲を作っています');$('playBtn').disabled=true;const bar=target==='now'?$('tlSvg'):document.getElementById('mini'+target.slice(3));buf=await getBuf(w,(i,n)=>{if(my!==playReq)return;setStatus('曲を作っています '+Math.round(i/n*100)+'%');if(bar)barsSVG(bar,pl,null,i/n)});if(my===playReq){$('playBtn').disabled=false;$('led').classList.remove('busy')}}
-  }catch(e){if(my!==playReq)return;pendingKey=null;$('playBtn').disabled=false;$('led').classList.remove('busy');setStatus('作れませんでした：'+e.message);return}
+    if(!buf){hold();if(target==='now')mediaMeta(w);$('led').classList.add('busy');setStatus('曲を作っています');$('playBtn').disabled=true;const bar=target==='now'?$('tlSvg'):document.getElementById('mini'+target.slice(3));buf=await getBuf(w,(i,n)=>{if(my!==playReq)return;setStatus('曲を作っています '+Math.round(i/n*100)+'%');if(bar)barsSVG(bar,pl,null,i/n)});if(my===playReq){$('playBtn').disabled=false;$('led').classList.remove('busy')}}
+  }catch(e){if(my!==playReq)return;pendingKey=null;$('playBtn').disabled=false;$('led').classList.remove('busy');stop();setStatus('作れませんでした：'+e.message);return}
   if(my!==playReq)return;pendingKey=null;
-  if(src){try{src.onended=null;src.stop()}catch(e){}src=null}
-  src=c.createBufferSource();src.buffer=buf;src.connect(c.destination);const me=src;src.onended=()=>{if(src===me)ended(target)};
   const off=target==='now'&&seekPos>0&&seekPos<pl.dur-1?seekPos:0;
-  startAt=c.currentTime+.05;src.start(startAt,off);startAt-=off;playKey=key;drawTarget={pl,target};$('seek').disabled=false;markRows();
+  setSrc(buf.url);src={url:buf.url,dur:buf.dur};seekTo(off);startAud();playKey=key;drawTarget={pl,target};$('seek').disabled=false;markRows();
   setPlayKey(true);if(target!=='now')$('playBtn').innerHTML=STOP+'停止';
   for(const b of document.querySelectorAll('[data-play="'+key+'"]'))b.textContent='■ 停止';
   setStatus('再生中');lastSec=-1;tick();
-  if(target==='now'){mediaMeta(w);posState();if(npMode.cont&&!npMode.rep){const q=queue(),i=q.findIndex(x=>x.id===w.id);if(i>=0&&i<q.length-1)prefetch(q[i+1],2500)}}
+  if(target==='now'){mediaMeta(w);posState();prefetchNext(w)}
 }
 
 // ===== 再生画面 =====
@@ -723,20 +749,20 @@ function closeNP(){if(!npOpen)return;npOpen=false;document.body.classList.remove
 // 曲が終わったとき：1曲くり返し → 同じ曲、続けて再生 → アルバムの次の曲
 function ended(target){
   if(target!=='now'){stop();return}
-  const w=cur;stop();if(!w)return;
-  if(npMode.rep){play(w,'now:'+w.id,'now');return}
+  const w=cur;if(!w){stop();return}
+  if(npMode.rep){restartAt(0);posState();return}
   if(npMode.cont){const q=queue(),i=q.findIndex(x=>x.id===w.id);if(i>=0&&i<q.length-1){playFromAlbum(q[i+1]);npInfo();return}}
-  npInfo()}
+  stop();npInfo()}
 $('npClose').addEventListener('click',closeNP);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&npOpen&&!$('act').classList.contains('on'))closeNP()},true);
 $('npPlay').addEventListener('click',()=>{if(cur)play(cur,'now:'+cur.id,'now')});
 // 前の曲：3秒より後ろを聴いているときは曲の頭へ戻る
 $('npPrev').addEventListener('click',()=>{const q=queue(),i=qIndex();
-  if(liveNow()&&actx.currentTime-startAt>3){restartAt(0);return}
+  if(liveNow()&&posNow()>3){restartAt(0);return}
   if(i>0){playFromAlbum(q[i-1]);npInfo()}else if(liveNow())restartAt(0)});
 $('npNext').addEventListener('click',()=>{const q=queue(),i=qIndex();if(i>=0&&i<q.length-1){playFromAlbum(q[i+1]);npInfo()}});
-$('npCont').addEventListener('click',()=>{npMode.cont=!npMode.cont;saveMode();npInfo();toast(npMode.cont?'曲が終わったら次の曲へ進みます':'曲が終わったら止まります')});
-$('npRep').addEventListener('click',()=>{npMode.rep=!npMode.rep;saveMode();npInfo();toast(npMode.rep?'同じ曲をくり返します':'くり返しをやめました')});
+$('npCont').addEventListener('click',()=>{npMode.cont=!npMode.cont;saveMode();npInfo();if(liveNow())prefetchNext(cur);toast(npMode.cont?'曲が終わったら次の曲へ進みます':'曲が終わったら止まります')});
+$('npRep').addEventListener('click',()=>{npMode.rep=!npMode.rep;saveMode();npInfo();if(liveNow())prefetchNext(cur);toast(npMode.rep?'同じ曲をくり返します':'くり返しをやめました')});
 $('npAlbum').addEventListener('click',()=>{closeNP();go('album',true)});
 $('npMore').addEventListener('click',()=>{if(cur&&qIndex()>=0)openAct(store.list.find(x=>x.id===cur.id)||cur)});
 
@@ -752,26 +778,27 @@ function mediaMeta(w){if(!('mediaSession' in navigator)||!w)return;const pl=plan
   try{navigator.mediaSession.metadata=new MediaMetadata(base)}catch(e){return}
   artURL(w).then(u=>{if(u&&cur&&cur.id===w.id)try{navigator.mediaSession.metadata=new MediaMetadata(Object.assign({artwork:[{src:u,sizes:'512x512',type:'image/png'}]},base))}catch(e){}})}
 function posState(){if(!('mediaSession' in navigator))return;try{
-  navigator.mediaSession.playbackState=liveNow()?'playing':'paused';
-  if(liveNow()&&navigator.mediaSession.setPositionState){const d=drawTarget.pl.dur;navigator.mediaSession.setPositionState({duration:d,playbackRate:1,position:Math.min(d,Math.max(0,actx.currentTime-startAt))})}}catch(e){}}
-if('mediaSession' in navigator){const H=(a,f)=>{try{navigator.mediaSession.setActionHandler(a,f)}catch(e){}};
+  navigator.mediaSession.playbackState=aud.paused?'paused':'playing';
+  if(liveNow()&&navigator.mediaSession.setPositionState){const d=drawTarget.pl.dur;navigator.mediaSession.setPositionState({duration:d,playbackRate:1,position:Math.min(d,Math.max(0,posNow()))})}}catch(e){}}
+function mediaKeys(){if(!('mediaSession' in navigator))return;const H=(a,f)=>{try{navigator.mediaSession.setActionHandler(a,f)}catch(e){}};
   H('play',()=>{if(cur&&!liveNow())play(cur,'now:'+cur.id,'now')});
   // 一時停止は、止めた位置を覚えておき、次の再生でそこから鳴らす
-  H('pause',()=>{if(liveNow()){seekPos=Math.max(0,actx.currentTime-startAt);stop(true);posState()}});
+  H('pause',()=>{if(liveNow()){seekPos=Math.max(0,posNow());stop(true);posState()}});
   H('stop',()=>{if(liveNow())stop();posState()});
   H('nexttrack',()=>{if(!$('npNext').disabled)$('npNext').click()});
   H('previoustrack',()=>{if(!$('npPrev').disabled)$('npPrev').click()});
-  H('seekto',e=>{if(liveNow()&&e&&e.seekTime!=null){restartAt(e.seekTime);posState()}})}
+  H('seekto',e=>{if(liveNow()&&e&&e.seekTime!=null){restartAt(e.seekTime);posState()}});
+  // 秒送りのボタンを外すと、ロック画面に「前の曲・次の曲」が出る
+  H('seekbackward',null);H('seekforward',null)}
+mediaKeys();aud.addEventListener('playing',()=>{mediaKeys();posState()});
 let lastSec=-1;
-function tick(){if(!src||!drawTarget)return;const p=actx.currentTime-startAt;const s=Math.floor(p*4);if(s!==lastSec){lastSec=s;redraw(p)}if(p<drawTarget.pl.dur)raf=requestAnimationFrame(tick)}
+function tick(){cancelAnimationFrame(raf);if(!src||!drawTarget)return;const p=posNow();const s=Math.floor(p*4);if(s!==lastSec){lastSec=s;redraw(p)}watchEnd();if(src)raf=requestAnimationFrame(tick)}
 function setStatus(s){$('status').textContent=s;const n=$('npStatus');if(n)n.textContent=/^(再生中|停止)$/.test(s)?'':s}
 // 再生位置のつまみ：動かしている間は時間だけ変え、離したら（再生中なら）その位置から鳴らし直す
-function restartAt(o){const buf=src&&src.buffer;if(!buf||!src)return;const old=src;old.onended=null;try{old.stop()}catch(e){}
-  const c=actx,tg=drawTarget?drawTarget.target:'now';src=c.createBufferSource();src.buffer=buf;src.connect(c.destination);const me=src;src.onended=()=>{if(src===me)ended(tg)};
-  const st=c.currentTime+.03;src.start(st,o);startAt=st-o;lastSec=-1}
+function restartAt(o){if(!src)return;seekTo(o);lastSec=-1}
 for(const id of ['seek','npSeek']){const el=$(id);
   el.addEventListener('input',()=>{seeking=true;seekPos=+el.value;$('tNow').textContent=fmtC(seekPos);npTimes(seekPos)});
-  el.addEventListener('change',()=>{seeking=false;seekPos=+el.value;if(src&&drawTarget&&drawTarget.target==='now'){restartAt(seekPos);seekPos=0}else redraw()})}
+  el.addEventListener('change',()=>{seeking=false;seekPos=+el.value;if(src&&drawTarget&&drawTarget.target==='now'){restartAt(seekPos);seekPos=0;posState()}else redraw()})}
 function markRows(){for(const r of document.querySelectorAll('.arow'))r.classList.toggle('on',!!(src&&cur&&r.dataset.id===cur.id&&drawTarget&&drawTarget.target==='now'))}
 function redraw(pos){
   const live=drawTarget&&src&&drawTarget.target==='now';
